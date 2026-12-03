@@ -6,7 +6,7 @@ A password-manager extension for the [Tarn browser](https://github.com/Quavon-de
 Tarn runs Manifest V3 packages inside its own runtime (`browser_specific_settings.tarn.runtime: 1`), and Bitwarden's
 official extension is not part of it. This project is a small, dependency-free replacement.
 
-**Status: work in progress.** Nothing is functional yet.
+**Status: work in progress.** Nothing is functional yet. Research, constraints and the build plan are in [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## Plan
 
