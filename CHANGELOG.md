@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-03
+
+The first release: a read-only Vaultwarden and Bitwarden client for Tarn's extension runtime.
+
+### Added
+
+- Log in to a Vaultwarden or Bitwarden server with the master password, using PBKDF2-SHA256 key derivation in WebCrypto. The master password is never stored or sent.
+- Two-step login with an authenticator app, an email code or a YubiKey OTP, an optional "remember this device", and Bitwarden's new-device verification code.
+- Local decryption of logins, cards, identities, secure notes and SSH keys, personal or shared through organisations, including items encrypted with their own key. Every value is authenticated before it is decrypted.
+- A popup to search the vault, see the logins for the current site, copy usernames, passwords and one-time codes, and open an item with its live one-time code.
+- Filling of usernames, passwords and one-time codes into the top frame of the current page, from the popup or with Ctrl+Shift+L, including controlled inputs, multi-step logins and open shadow roots. Hidden decoy fields and pages that navigated away are never filled.
+- Bitwarden's matching strategies (base domain with the public suffix list, host, starts with, exact, regular expression, never) per item, with a default you choose.
+- Master password re-prompt for items that ask for it.
+- Auto-lock after a chosen period of inactivity and whenever Tarn quits, a lock button and a lock shortcut.
+- Clearing of copied secrets from the clipboard after a chosen time while the popup is open.
+- A settings page with a connection test that explains how to fix a server Tarn cannot reach.
+- English and Spanish, light and dark appearance, reduced motion support.
+- Reproducible release builds with SHA-256 sums and build provenance attestations.
+
+[Unreleased]: https://github.com/Alberviz/tarn-vaultwarden/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Alberviz/tarn-vaultwarden/releases/tag/v0.1.0
