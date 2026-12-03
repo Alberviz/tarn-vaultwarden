@@ -27,4 +27,4 @@ for _ in $(seq 1 60); do
 done
 curl -fsS "http://127.0.0.1:$port/alive" >/dev/null
 
-VAULTWARDEN_URL="http://127.0.0.1:$port" node --test test/integration/
+VAULTWARDEN_URL="http://127.0.0.1:$port" node --test 'test/integration/**/*.test.js'

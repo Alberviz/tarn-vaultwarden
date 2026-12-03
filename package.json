@@ -18,7 +18,7 @@
     "node": ">=24.7"
   },
   "scripts": {
-    "test": "node --test test/unit/",
+    "test": "node --test 'test/unit/**/*.test.js'",
     "test:integration": "scripts/test-integration.sh",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -28,7 +28,7 @@
     "icons": "scripts/render-icons.sh",
     "psl": "node scripts/update-psl.mjs",
     "verify": "npm run lint && npm run format:check && npm run check && npm test && npm run build",
-    "test:e2e": "node --test test/e2e/"
+    "test:e2e": "node --test 'test/e2e/**/*.test.js'"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
