@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Login fixtures</title>
+<style>
+  input {
+    display: block;
+    margin: 6px;
+    width: 220px;
+    height: 28px;
+  }
+</style>
+<div id="root"></div>
+<script>
+  const scenario = location.hash.slice(1);
+  const root = document.getElementById('root');
+  window.events = [];
+  const track = (el) => ['input', 'change'].forEach((t) => el.addEventListener(t, () => events.push(t + ':' + el.name)));
+  if (scenario === 'plain') {
+    root.innerHTML =
+      '<form><input name=search placeholder=Search><input type=email name=email autocomplete=username><input type=password name=pass><button>Sign in</button></form><input type=password name=newpass autocomplete=new-password>';
+  } else if (scenario === 'react') {
+    root.innerHTML = '<form><input name=login id=login><input type=password name=password></form>';
+    for (const el of root.querySelectorAll('input')) {
+      const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+      Object.defineProperty(el, 'value', {
+        get() {
+          return desc.get.call(this);
+        },
+        set(v) {
+          desc.set.call(this, v);
+        },
+      });
+      el.addEventListener('input', () => {
+        window.reactState = window.reactState || {};
+        window.reactState[el.name] = desc.get.call(el);
+      });
+    }
+  } else if (scenario === 'step1') {
+    root.innerHTML =
+      '<form><input type=text name=identifier autocomplete=username placeholder="Email or phone"><button>Next</button></form>';
+  } else if (scenario === 'otp') {
+    root.innerHTML = '<form><input name=code inputmode=numeric autocomplete=one-time-code maxlength=6></form>';
+  } else if (scenario === 'shadow') {
+    const host = document.createElement('login-box');
+    root.append(host);
+    const sr = host.attachShadow({ mode: 'open' });
+    sr.innerHTML = '<input name=user placeholder=Username><input type=password name=pw>';
+  } else if (scenario === 'hidden') {
+    root.innerHTML = '<input type=password name=trap style="display:none"><input name=user style="opacity:0"><p>nothing visible</p>';
+  }
+  document.querySelectorAll('input').forEach(track);
+</script>

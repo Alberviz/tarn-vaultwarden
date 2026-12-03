@@ -1,0 +1,164 @@
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { BitwardenClient } from '../../src/lib/api.js';
+import { logIn, openVault, SessionStore, accessToken, verifyMasterPassword } from '../../src/lib/session.js';
+import { CipherType } from '../../src/lib/vault.js';
+import { totp } from '../../src/lib/totp.js';
+import { TestServer } from './server.js';
+
+const SERVER = process.env.VAULTWARDEN_URL;
+const skip = SERVER ? false : 'set VAULTWARDEN_URL (see scripts/test-integration.sh)';
+const run = Date.now().toString(36);
+
+const device = { type: 2, identifier: '6f1c1d4e-2a4b-4c5d-8e9f-0a1b2c3d4e5f', name: 'Tarn' };
+const client = (fetch) => new BitwardenClient({ serverUrl: SERVER, device, clientVersion: '2026.1.0', ...(fetch && { fetch }) });
+
+class MemoryArea {
+  data = new Map();
+  async get(keys) {
+    const list = typeof keys === 'string' ? [keys] : keys;
+    return Object.fromEntries(list.filter((k) => this.data.has(k)).map((k) => [k, structuredClone(this.data.get(k))]));
+  }
+  async set(items) {
+    for (const [k, v] of Object.entries(items)) this.data.set(k, structuredClone(v));
+  }
+  async remove(keys) {
+    for (const k of typeof keys === 'string' ? [keys] : keys) this.data.delete(k);
+  }
+}
+
+let server;
+let account;
+
+before(async () => {
+  if (skip) return;
+  server = new TestServer(SERVER);
+  account = await server.register({ email: `user-${run}@example.com`, password: 'integration master password' });
+  await server.seed(account);
+});
+
+test('logs in, syncs and decrypts personal, item-key and organisation entries', { skip }, async () => {
+  const api = client();
+  const session = await logIn(api, { email: account.email, password: account.password });
+  const sync = await api.sync(session.tokens.accessToken);
+  const store = new SessionStore(new MemoryArea());
+  await store.save({ ...session, serverUrl: SERVER, email: account.email, sync });
+
+  const meta = await store.meta();
+  assert.equal(await verifyMasterPassword(meta, account.password), true);
+  assert.equal(await verifyMasterPassword(meta, 'not it'), false);
+  const vault = await openVault(meta, await store.cachedSync(meta));
+  const names = vault.list().map((s) => s.name);
+  assert.deepEqual(names, ['Example', 'Example admin', 'Item key entry', 'Other site', 'Shared streaming', 'Visa', 'Wifi']);
+
+  const example = vault.list().find((s) => s.name === 'Example');
+  assert.equal(example.username, 'alice@example.com');
+  assert.equal(example.folder, 'Work');
+  assert.ok(example.hasTotp);
+  assert.equal(await vault.reveal(example.id, 'password'), 'hunter2');
+  assert.equal(await vault.reveal(example.id, 'notes'), 'A note');
+  const code = await totp(await vault.reveal(example.id, 'totp'));
+  assert.match(code.code, /^\d{6}$/);
+
+  const itemKey = vault.list().find((s) => s.name === 'Item key entry');
+  assert.equal(await vault.reveal(itemKey.id, 'password'), 'item-key-pass');
+  assert.deepEqual(await vault.customFields(itemKey.id), [{ name: 'PIN', value: '1234', type: 0 }]);
+
+  const shared = vault.list().find((s) => s.name === 'Shared streaming');
+  assert.equal(shared.organization, 'Family');
+  assert.equal(await vault.reveal(shared.id, 'password'), 'popcorn');
+
+  const card = vault.list().find((s) => s.type === CipherType.Card);
+  assert.equal(card.subtitle, 'Visa •••• 1111');
+  assert.equal(await vault.reveal(card.id, 'cardCode'), '123');
+
+  assert.deepEqual(
+    vault.matching('https://www.example.com/login').map((s) => s.name),
+    ['Example'],
+  );
+  assert.deepEqual(
+    vault
+      .matching('https://admin.example.com:8443/')
+      .map((s) => s.name)
+      .sort(),
+    ['Example', 'Example admin'],
+  );
+  assert.deepEqual(
+    vault.matching('https://stream.example.net/').map((s) => s.name),
+    ['Shared streaming'],
+  );
+  assert.deepEqual(
+    vault.search('visa 1111').map((s) => s.name),
+    ['Visa'],
+  );
+});
+
+test('the cached session never stores the master password or decrypted secrets', { skip }, async () => {
+  const api = client();
+  const session = await logIn(api, { email: account.email, password: account.password });
+  const area = new MemoryArea();
+  await new SessionStore(area).save({
+    serverUrl: SERVER,
+    email: account.email,
+    userKeyBytes: session.userKeyBytes,
+    tokens: session.tokens,
+    sync: await api.sync(session.tokens.accessToken),
+  });
+  const dump = JSON.stringify([...area.data.values()]);
+  for (const secret of [account.password, 'hunter2', 'popcorn', 'item-key-pass', '4111111111111111', 'alice@example.com']) {
+    assert.ok(!dump.includes(secret), `session storage leaked ${secret}`);
+  }
+});
+
+test('a wrong master password is reported as such', { skip }, async () => {
+  await assert.rejects(logIn(client(), { email: account.email, password: 'wrong password' }), { code: 'credentials' });
+});
+
+test('refreshes an expired access token', { skip }, async () => {
+  const grants = [];
+  const api = client(async (url, init) => {
+    if (String(url).endsWith('/connect/token')) grants.push(new URLSearchParams(init.body).get('grant_type'));
+    return fetch(url, init);
+  });
+  const session = await logIn(api, { email: account.email, password: account.password });
+  const store = new SessionStore(new MemoryArea());
+  await store.save({
+    serverUrl: SERVER,
+    email: account.email,
+    userKeyBytes: session.userKeyBytes,
+    tokens: { ...session.tokens, expiresAt: 0 },
+    sync: null,
+  });
+  const token = await accessToken(api, store, await store.meta());
+  assert.deepEqual(grants, ['password', 'refresh_token']);
+  assert.ok((await store.meta()).tokens.expiresAt > Date.now());
+  assert.ok(await api.sync(token));
+});
+
+test('two-step login with an authenticator app', { skip }, async () => {
+  const twoFactorAccount = await server.register({ email: `totp-${run}@example.com`, password: 'second master password' });
+  const secret = await server.enableAuthenticator(twoFactorAccount);
+  const api = client();
+  const challenge = await logIn(api, { email: twoFactorAccount.email, password: twoFactorAccount.password }).then(
+    () => assert.fail('login should ask for a second step'),
+    (error) => error,
+  );
+  assert.equal(challenge.code, 'two-factor-required');
+  assert.deepEqual(challenge.details.providers, [0]);
+
+  const wrong = await logIn(api, {
+    email: twoFactorAccount.email,
+    prepared: challenge.prepared,
+    twoFactor: { provider: 0, token: '000000' },
+  }).catch((e) => e);
+  assert.equal(wrong.code, 'two-factor-invalid');
+
+  const { code } = await totp(secret, Date.now() + 30000);
+  const session = await logIn(api, {
+    email: twoFactorAccount.email,
+    prepared: challenge.prepared,
+    twoFactor: { provider: 0, token: code, remember: true },
+  });
+  assert.equal(session.userKeyBytes.length, 64);
+  assert.ok(session.rememberToken, 'a remember-me token is returned when asked for');
+});
