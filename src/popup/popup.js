@@ -6,7 +6,17 @@ import { accessToken, logIn, openVault, verifyMasterPassword } from '../lib/sess
 import { forgetAccount, loadSettings, saveSettings } from '../lib/settings.js';
 import { totp } from '../lib/totp.js';
 import { CipherType } from '../lib/vault.js';
-import { activeTab, createClient, isAutoLockDue, lockNow, MESSAGE, scheduleAutoLock, sendFill, sessionStore } from '../lib/runtime.js';
+import {
+  activeTab,
+  argon2idInWorker,
+  createClient,
+  isAutoLockDue,
+  lockNow,
+  MESSAGE,
+  scheduleAutoLock,
+  sendFill,
+  sessionStore,
+} from '../lib/runtime.js';
 import { animate, clear, EASE_OUT, h } from '../ui/dom.js';
 import { t } from '../ui/i18n.js';
 import { brandMark, icon } from '../ui/icons.js';
@@ -120,7 +130,7 @@ function describeError(error) {
   }
   if (error instanceof CryptoError) {
     if (error.code === 'wrong-password') return { text: t('errorCredentials') };
-    if (error.code === 'kdf-unsupported') return { text: t('errorArgon2') };
+    if (error.code === 'kdf-unsupported') return { text: t('errorKdfUnsupported') };
     return { text: t('errorCrypto') };
   }
   return { text: t('errorUnexpected') };
@@ -294,7 +304,7 @@ async function unlock(passwordInputEl, busy, twoFactor = undefined) {
       : (twoFactor ?? null);
   busy.start(t('stepDeriving'));
   try {
-    const session = await logIn(client, { email: state.settings.email, password, twoFactor: remembered });
+    const session = await logIn(client, { email: state.settings.email, password, twoFactor: remembered, argon2id: argon2idInWorker });
     passwordInputEl.value = '';
     await finishLogin(client, session, busy);
   } catch (error) {
@@ -607,7 +617,7 @@ function askMasterPassword(item) {
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       busy.start(t('stepDeriving'));
-      const ok = await verifyMasterPassword(state.meta, input.value);
+      const ok = await verifyMasterPassword(state.meta, input.value, { argon2id: argon2idInWorker });
       input.value = '';
       if (!ok) return busy.fail(new CryptoError('', 'wrong-password'), input);
       setView(back);

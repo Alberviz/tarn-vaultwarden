@@ -10,7 +10,7 @@ These were read from Tarn's source (`crates/browser-core/src/tarn_ext/`, `crates
 | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | The background "service worker" is a hidden WebKitGTK page that Tarn stops after 30 seconds without events.                   | Nothing that must outlive a popup can live in background memory. The unlocked session lives in `chrome.storage.session`.         |
 | `chrome.storage.session` is kept by the shell in memory, is readable only by extension pages, and is cleared when Tarn quits. | It is the place for the unlocked account key and tokens, never `storage.local`.                                                  |
-| Extension pages are served from `tarn-extension://<id>/` with `script-src 'self'`.                                            | No inline scripts, no `eval`, no WebAssembly: Argon2id needs a pure JavaScript implementation.                                   |
+| Extension pages are served from `tarn-extension://<id>/` with `script-src 'self'`.                                            | No inline scripts, no `eval`, no WebAssembly: Argon2id is pure JavaScript and runs in a module worker.                           |
 | Extension pages are subject to CORS, and `host_permissions` do not lift it.                                                   | The server must send `Access-Control-Allow-Origin` (see [troubleshooting](troubleshooting.md#tarn-could-not-reach-your-server)). |
 | On Linux only the top frame of a tab can message the extension.                                                               | Content scripts run in the top frame only (`all_frames: false`); iframe login forms are not filled yet.                          |
 | `clipboardWrite`, `idle` and `webRequest` are refused at install.                                                             | Copy uses `navigator.clipboard` from a click in the popup; auto-lock uses `chrome.alarms`.                                       |
@@ -30,6 +30,8 @@ src/
 ├── lib/
 │   ├── encoding.js      base64, base32, UTF-8, constant-time compare
 │   ├── crypto.js        KDF, key stretching, EncString, AES-CBC + HMAC, RSA-OAEP
+│   ├── argon2.js        Argon2id and BLAKE2b in pure JavaScript
+│   ├── argon2-worker.js runs Argon2id off the popup's main thread
 │   ├── api.js           the Bitwarden HTTP API client
 │   ├── session.js       login flow, session storage, token refresh, re-prompt check
 │   ├── vault.js         decrypted view of the vault, lazy secrets, search, matching
@@ -48,7 +50,7 @@ src/
 The popup runs the whole login, because it stays alive while the user types a password or a two-step code; the background page might not.
 
 1. `POST /identity/accounts/prelogin` returns the KDF settings.
-2. The master key is derived (PBKDF2-SHA256 over the normalised email), and the master password hash is one more PBKDF2 round keyed by it.
+2. The master key is derived from the master password and the normalised email: PBKDF2-SHA256 through WebCrypto, or Argon2id in a worker (`runtime.argon2idInWorker`), which keeps the popup responsive for the two seconds it takes. The master password hash is one more PBKDF2 round keyed by the master key.
 3. `POST /identity/connect/token` with the hash, a stable random device identifier and, when needed, a two-step token. A two-step challenge comes back as an error carrying the providers; the derived keys are kept in the popup's memory for the retry, so the KDF does not run twice.
 4. The account key in the token response is decrypted with the stretched master key (HKDF-Expand, `enc` and `mac`).
 5. `GET /api/sync` downloads the vault.

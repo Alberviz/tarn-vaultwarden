@@ -95,8 +95,8 @@
   "emptyVaultTitle": {
     "message": "Tu caja fuerte está vacía"
   },
-  "errorArgon2": {
-    "message": "Esta cuenta usa Argon2id, que aún no se admite. Cambia a PBKDF2 en los ajustes de tu caja fuerte o sigue la hoja de ruta."
+  "errorKdfUnsupported": {
+    "message": "Esta cuenta usa una función de derivación de claves que esta extensión no admite."
   },
   "errorCredentials": {
     "message": "El correo o la contraseña maestra no son correctos."

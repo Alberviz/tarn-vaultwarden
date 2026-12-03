@@ -57,8 +57,11 @@ test('stretched key is HKDF-Expand with info enc and mac', async () => {
 
 test('weak or unknown KDF settings are refused', async () => {
   await assert.rejects(deriveMasterKey(password, email, { ...kdf, iterations: 1000 }), { code: 'kdf-weak' });
-  await assert.rejects(deriveMasterKey(password, email, { ...kdf, type: 1, memory: 64, parallelism: 4, iterations: 3 }), {
-    code: 'kdf-unsupported',
+  await assert.rejects(deriveMasterKey(password, email, { ...kdf, type: 1, memory: 64, parallelism: 4, iterations: 1 }), {
+    code: 'kdf-weak',
+  });
+  await assert.rejects(deriveMasterKey(password, email, { ...kdf, type: 1, memory: 8, parallelism: 4, iterations: 3 }), {
+    code: 'kdf-weak',
   });
   await assert.rejects(deriveMasterKey(password, email, { ...kdf, type: 9 }), { code: 'kdf-unsupported' });
 });

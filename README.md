@@ -27,7 +27,7 @@ Tarn runs extensions in its own Manifest V3 runtime, and Bitwarden's official ex
 
 ## Features
 
-- **Unlock** with your master password, including two-step login with an authenticator app, an email code or a YubiKey OTP, and Bitwarden's new-device verification.
+- **Unlock** with your master password, for PBKDF2 and Argon2id accounts, including two-step login with an authenticator app, an email code or a YubiKey OTP, and Bitwarden's new-device verification.
 - **Fill** the username and password of the current site from the popup, or with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd>. Controlled inputs (React, Vue), multi-step logins, one-time-code fields and open shadow roots are handled too; hidden decoy fields never are.
 - **One-time codes (TOTP)** generated locally, with a live countdown, for SHA-1, SHA-256, SHA-512 and Steam Guard.
 - **Search** across names, usernames, websites, folders and organisations, with keyboard navigation (<kbd>/</kbd> to search, arrows, <kbd>Enter</kbd>).
@@ -103,12 +103,11 @@ Tarn skips a suggested shortcut that another one already uses.
 
 - [Architecture](docs/architecture.md): how the popup, background page and content script divide the work, and how the vault survives Tarn stopping idle background pages.
 - [Security](docs/security.md): cryptography, storage, autofill rules and the threat model.
-- [Troubleshooting](docs/troubleshooting.md): CORS, sites where filling does nothing, shortcuts, Argon2id.
+- [Troubleshooting](docs/troubleshooting.md): CORS, sites where filling does nothing, shortcuts, slow unlocking.
 - [Changelog](CHANGELOG.md)
 
 ## Roadmap
 
-- Argon2id accounts (needs a pure JavaScript implementation: Tarn's extension pages cannot run WebAssembly).
 - Saving new logins and editing items.
 - Filling forms inside iframes, once Tarn delivers messages from subframes on Linux.
 - Passkeys, once Tarn exposes WebAuthn to extensions.

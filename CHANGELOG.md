@@ -10,7 +10,7 @@ The first release: a read-only Vaultwarden and Bitwarden client for Tarn's exten
 
 ### Added
 
-- Log in to a Vaultwarden or Bitwarden server with the master password, using PBKDF2-SHA256 key derivation in WebCrypto. The master password is never stored or sent.
+- Log in to a Vaultwarden or Bitwarden server with the master password, for accounts that use PBKDF2-SHA256 (WebCrypto) or Argon2id (pure JavaScript in a worker thread, since Tarn's extension pages cannot run WebAssembly). The master password is never stored or sent.
 - Two-step login with an authenticator app, an email code or a YubiKey OTP, an optional "remember this device", and Bitwarden's new-device verification code.
 - Local decryption of logins, cards, identities, secure notes and SSH keys, personal or shared through organisations, including items encrypted with their own key. Every value is authenticated before it is decrypted.
 - A popup to search the vault, see the logins for the current site, copy usernames, passwords and one-time codes, and open an item with its live one-time code.

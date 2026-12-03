@@ -25,8 +25,8 @@ export class TestServer {
     return text ? JSON.parse(text) : null;
   }
 
-  async register({ email, password }) {
-    const account = await createAccount({ email, password, iterations: 600000 });
+  async register({ email, password, kdf = { type: 0, iterations: 600000, memory: null, parallelism: null } }) {
+    const account = await createAccount({ email, password, kdf });
     const emailVerificationToken = await this.request('/identity/accounts/register/send-verification-email', {
       method: 'POST',
       json: { email, name: 'Test', receiveMarketingEmails: false },
@@ -40,8 +40,10 @@ export class TestServer {
         masterPasswordHint: null,
         userSymmetricKey: account.encryptedUserKey,
         userAsymmetricKeys: { publicKey: toBase64(account.publicKey), encryptedPrivateKey: account.encryptedPrivateKey },
-        kdf: 0,
-        kdfIterations: 600000,
+        kdf: kdf.type,
+        kdfIterations: kdf.iterations,
+        kdfMemory: kdf.memory,
+        kdfParallelism: kdf.parallelism,
       },
     });
     return account;

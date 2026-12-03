@@ -10,7 +10,7 @@ Contributions are welcome, small ones included. Everyone taking part follows the
 
 ## Setup
 
-You need Node 24 (see `.nvmrc`; Node 22 or later works) and, for the integration tests, Docker.
+You need Node 24.7 or later (see `.nvmrc`; the tests use its built-in Argon2 as a reference) and, for the integration tests, Docker.
 
 ```sh
 git clone https://github.com/Alberviz/tarn-vaultwarden.git

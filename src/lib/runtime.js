@@ -55,3 +55,12 @@ export async function sendFill(tab, credentials) {
   const expectedOrigin = new URL(tab.url).origin;
   return chrome.tabs.sendMessage(tab.id, { type: MESSAGE.fill, expectedOrigin, ...credentials }, { frameId: 0 });
 }
+
+export function argon2idInWorker(params) {
+  const worker = new Worker(new URL('./argon2-worker.js', import.meta.url), { type: 'module' });
+  return new Promise((resolve, reject) => {
+    worker.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data.hash));
+    worker.onerror = (event) => reject(new Error(event.message || 'Argon2id worker failed'));
+    worker.postMessage(params);
+  }).finally(() => worker.terminate());
+}

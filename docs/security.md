@@ -13,19 +13,19 @@ This document describes what Vaultwarden for Tarn protects, how, and where its l
 
 All primitives come from WebCrypto; nothing is implemented by hand except encodings and HKDF-Expand (a single HMAC).
 
-| Step              | Algorithm                                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Master key        | PBKDF2-SHA256, salt = trimmed lower-case email, iterations from the server (at least 5 000 accepted, 600 000 by default) |
-| Login hash        | PBKDF2-SHA256(master key, master password, 1 iteration)                                                                  |
-| Key stretching    | HKDF-Expand(master key, `enc` / `mac`, 32 bytes each)                                                                    |
-| Vault values      | AES-256-CBC with HMAC-SHA256 over IV ‖ ciphertext; the MAC is verified before decryption                                 |
-| Organisation keys | RSA-OAEP (SHA-1 or SHA-256) with the account's private key                                                               |
-| Item keys         | AES-256-CBC + HMAC under the account or organisation key                                                                 |
-| One-time codes    | HMAC-SHA1/256/512 (RFC 6238)                                                                                             |
+| Step              | Algorithm                                                                                                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Master key        | PBKDF2-SHA256 with the trimmed lower-case email as salt (at least 5 000 iterations accepted, 600 000 by default), or Argon2id with the SHA-256 of that email as salt and the server's memory, iterations and parallelism |
+| Login hash        | PBKDF2-SHA256(master key, master password, 1 iteration)                                                                                                                                                                  |
+| Key stretching    | HKDF-Expand(master key, `enc` / `mac`, 32 bytes each)                                                                                                                                                                    |
+| Vault values      | AES-256-CBC with HMAC-SHA256 over IV ‖ ciphertext; the MAC is verified before decryption                                                                                                                                 |
+| Organisation keys | RSA-OAEP (SHA-1 or SHA-256) with the account's private key                                                                                                                                                               |
+| Item keys         | AES-256-CBC + HMAC under the account or organisation key                                                                                                                                                                 |
+| One-time codes    | HMAC-SHA1/256/512 (RFC 6238)                                                                                                                                                                                             |
 
 A value without a MAC is refused when the key has one, so a server cannot downgrade an item to unauthenticated encryption. Keys are imported as non-extractable `CryptoKey` objects; raw key bytes are wiped after import where the code holds them.
 
-Argon2id accounts are refused with a clear message until a pure JavaScript implementation lands, because Tarn's extension pages cannot run WebAssembly.
+Argon2id is implemented in pure JavaScript in `lib/argon2.js` (BLAKE2b and the Argon2 version 1.3 compression), because Tarn's extension pages cannot run WebAssembly. Its output is tested against `node:crypto` for a range of parameters and against a real Vaultwarden account. It runs in a worker so the popup stays responsive, and its memory is zeroed when it finishes.
 
 ## What is stored where
 

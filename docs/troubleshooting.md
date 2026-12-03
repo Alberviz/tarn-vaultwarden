@@ -82,6 +82,6 @@ Tarn asks before an extension runs on a site. If you dismissed the prompt, open 
 
 Tarn does not bind a suggested shortcut that Tarn itself, the desktop or another extension already uses. The extension's Settings page lists the shortcuts Tarn reports as bound.
 
-## "This account uses Argon2id"
+## Unlocking takes a few seconds
 
-Argon2id is not supported yet, because Tarn's extension pages cannot run WebAssembly and a pure JavaScript implementation is still on the roadmap. You can switch the account to PBKDF2-SHA256 with 600 000 iterations in the web vault under **Settings › Security › Keys**.
+Accounts that use Argon2id derive their key in pure JavaScript, because Tarn's extension pages cannot run WebAssembly. With Bitwarden's defaults (64 MiB, 3 iterations, 4 threads) that takes about two seconds in Tarn, on a worker thread so the popup stays responsive. Higher memory or iteration settings in the web vault make unlocking proportionally slower.

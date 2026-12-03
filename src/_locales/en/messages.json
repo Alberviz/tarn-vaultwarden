@@ -95,8 +95,8 @@
   "emptyVaultTitle": {
     "message": "Your vault is empty"
   },
-  "errorArgon2": {
-    "message": "This account uses Argon2id, which is not supported yet. Switch to PBKDF2 in your vault settings, or follow the roadmap."
+  "errorKdfUnsupported": {
+    "message": "This account uses a key derivation function this extension does not support."
   },
   "errorCredentials": {
     "message": "Email or master password is incorrect."

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { webcrypto } from 'node:crypto';
 import { deriveMasterKey, hashMasterPassword, KdfType, randomBytes, stretchMasterKey, SymmetricKey } from '../../src/lib/crypto.js';
 import { toBase64 } from '../../src/lib/encoding.js';
@@ -21,9 +22,25 @@ export async function rsaEncrypt(spki, bytes, hash = 'SHA-1') {
   return `${hash === 'SHA-1' ? 4 : 3}.${toBase64(data)}`;
 }
 
-export async function createAccount({ email, password, iterations = 5000 }) {
-  const kdf = { type: KdfType.PBKDF2_SHA256, iterations, memory: null, parallelism: null };
-  const masterKey = await deriveMasterKey(password, email, kdf);
+function argon2idOracle(password, email, { iterations, memory, parallelism }) {
+  const salt = crypto.createHash('sha256').update(email.trim().toLowerCase()).digest();
+  const key = crypto.argon2Sync('argon2id', {
+    message: Buffer.from(password),
+    nonce: salt,
+    passes: iterations,
+    memory: memory * 1024,
+    parallelism,
+    tagLength: 32,
+  });
+  return new Uint8Array(key);
+}
+
+export async function createAccount({
+  email,
+  password,
+  kdf = { type: KdfType.PBKDF2_SHA256, iterations: 5000, memory: null, parallelism: null },
+}) {
+  const masterKey = kdf.type === KdfType.Argon2id ? argon2idOracle(password, email, kdf) : await deriveMasterKey(password, email, kdf);
   const passwordHash = await hashMasterPassword(masterKey, password);
   const wrapping = await SymmetricKey.fromBytes(await stretchMasterKey(masterKey));
   const userKeyBytes = randomBytes(64);

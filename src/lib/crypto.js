@@ -1,3 +1,4 @@
+import { argon2id as argon2idInThread } from './argon2.js';
 import { concatBytes, fromBase64, fromUtf8, toBase64, utf8, wipe } from './encoding.js';
 
 const subtle = globalThis.crypto.subtle;
@@ -192,7 +193,7 @@ export async function pbkdf2(password, salt, iterations, bits = 256) {
   return new Uint8Array(await subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, base, bits));
 }
 
-export async function deriveMasterKey(password, email, kdf, { argon2id } = {}) {
+export async function deriveMasterKey(password, email, kdf, { argon2id = argon2idInThread } = {}) {
   const passwordBytes = utf8(password);
   try {
     if (kdf.type === KdfType.PBKDF2_SHA256) {
@@ -202,7 +203,6 @@ export async function deriveMasterKey(password, email, kdf, { argon2id } = {}) {
       return await pbkdf2(passwordBytes, utf8(normalizeEmail(email)), kdf.iterations);
     }
     if (kdf.type === KdfType.Argon2id) {
-      if (typeof argon2id !== 'function') throw new CryptoError('Argon2id is not supported', 'kdf-unsupported');
       if (kdf.iterations < 2 || kdf.memory < 16 || kdf.parallelism < 1) {
         throw new CryptoError('Argon2id parameters are too weak', 'kdf-weak');
       }

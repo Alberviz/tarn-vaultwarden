@@ -162,3 +162,15 @@ test('two-step login with an authenticator app', { skip }, async () => {
   assert.equal(session.userKeyBytes.length, 64);
   assert.ok(session.rememberToken, 'a remember-me token is returned when asked for');
 });
+
+test('an Argon2id account logs in and passes the master password re-prompt', { skip }, async () => {
+  const kdf = { type: 1, iterations: 3, memory: 64, parallelism: 4 };
+  const argonAccount = await server.register({ email: `argon-${run}@example.com`, password: 'argon master password', kdf });
+  const api = client();
+  const session = await logIn(api, { email: argonAccount.email, password: argonAccount.password });
+  assert.deepEqual(session.kdf, kdf);
+  assert.deepEqual(Buffer.from(session.userKeyBytes), Buffer.from(argonAccount.userKeyBytes));
+  const meta = { email: argonAccount.email, kdf: session.kdf, encryptedUserKey: session.encryptedUserKey };
+  assert.equal(await verifyMasterPassword(meta, argonAccount.password), true);
+  assert.equal(await verifyMasterPassword(meta, 'not the password'), false);
+});
