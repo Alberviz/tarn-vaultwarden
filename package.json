@@ -1,0 +1,40 @@
+{
+  "name": "tarn-vaultwarden",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Vaultwarden and Bitwarden password manager extension for the Tarn browser.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Alberviz/tarn-vaultwarden.git"
+  },
+  "homepage": "https://github.com/Alberviz/tarn-vaultwarden",
+  "bugs": {
+    "url": "https://github.com/Alberviz/tarn-vaultwarden/issues"
+  },
+  "author": "Alberviz",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/unit/",
+    "test:integration": "scripts/test-integration.sh",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "node scripts/check-manifest.mjs",
+    "build": "node scripts/build.mjs",
+    "icons": "scripts/render-icons.sh",
+    "psl": "node scripts/update-psl.mjs",
+    "verify": "npm run lint && npm run format:check && npm run check && npm test && npm run build",
+    "test:e2e": "node --test test/e2e/"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "playwright": "1.63.0",
+    "prettier": "3.10.2"
+  }
+}

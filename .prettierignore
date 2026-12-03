@@ -1,0 +1,5 @@
+dist
+package-lock.json
+src/lib/public-suffix-list.js
+src/_locales
+CHANGELOG.md
