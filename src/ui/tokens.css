@@ -1,0 +1,287 @@
+:root {
+  color-scheme: dark;
+  --font: system-ui, -apple-system, 'Inter', 'Cantarell', 'Noto Sans', 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', 'SF Mono', ui-monospace, 'Cascadia Code', 'Fira Code', 'DejaVu Sans Mono', monospace;
+
+  --bg-top: #1c3d63;
+  --bg-bottom: #0d1f35;
+  --glow: rgba(120, 200, 255, 0.16);
+  --surface: rgba(255, 255, 255, 0.055);
+  --surface-hover: rgba(255, 255, 255, 0.09);
+  --surface-press: rgba(255, 255, 255, 0.13);
+  --field: rgba(5, 14, 26, 0.42);
+  --field-focus: rgba(5, 14, 26, 0.6);
+  --hairline: rgba(255, 255, 255, 0.085);
+  --hairline-strong: rgba(255, 255, 255, 0.16);
+  --text: #eef4fb;
+  --muted: #a6b8cc;
+  --faint: #7189a4;
+  --accent: #0a84ff;
+  --accent-hover: #2b95ff;
+  --accent-press: #0670dc;
+  --on-accent: #f4f9fd;
+  --ice: #8fd8ff;
+  --ice-soft: rgba(143, 216, 255, 0.14);
+  --danger: #ff7a70;
+  --danger-soft: rgba(255, 69, 58, 0.15);
+  --warning: #ffbf5e;
+  --success: #5fe08f;
+  --success-soft: rgba(48, 209, 88, 0.16);
+  --focus-ring: 0 0 0 2px var(--bg-bottom), 0 0 0 4px var(--ice);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 10px 30px rgba(2, 9, 18, 0.38);
+
+  --r-xs: 6px;
+  --r-sm: 9px;
+  --r-row: 11px;
+  --r-card: 14px;
+  --r-pill: 999px;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+
+  --t-xs: 11px;
+  --t-sm: 12px;
+  --t-md: 13.5px;
+  --t-lg: 15px;
+  --t-xl: 19px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg-top: #f4f8fc;
+    --bg-bottom: #e6eef7;
+    --glow: rgba(10, 132, 255, 0.1);
+    --surface: rgba(16, 38, 66, 0.045);
+    --surface-hover: rgba(16, 38, 66, 0.075);
+    --surface-press: rgba(16, 38, 66, 0.11);
+    --field: rgba(255, 255, 255, 0.8);
+    --field-focus: #ffffff;
+    --hairline: rgba(16, 38, 66, 0.09);
+    --hairline-strong: rgba(16, 38, 66, 0.17);
+    --text: #0e1d2f;
+    --muted: #51657c;
+    --faint: #7b8da2;
+    --accent: #0a6fe0;
+    --accent-hover: #0b7cf6;
+    --accent-press: #075ec0;
+    --ice: #0a84ff;
+    --ice-soft: rgba(10, 132, 255, 0.1);
+    --danger: #d70015;
+    --danger-soft: rgba(215, 0, 21, 0.08);
+    --warning: #a05a00;
+    --success: #1f8a3f;
+    --success-soft: rgba(31, 138, 63, 0.1);
+    --focus-ring: 0 0 0 2px var(--bg-top), 0 0 0 4px var(--accent);
+    --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 10px 30px rgba(16, 38, 66, 0.12);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: var(--t-md);
+  line-height: 1.4;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  height: 38px;
+  padding: 0 var(--s4);
+  border: 0;
+  border-radius: var(--r-sm);
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  transition:
+    background-color 140ms var(--ease-out),
+    transform 140ms var(--ease-out),
+    opacity 140ms;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.18) inset,
+    0 6px 16px rgba(10, 132, 255, 0.28);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.btn-primary:active:not(:disabled) {
+  background: var(--accent-press);
+}
+
+.btn-quiet {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.btn-quiet:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.btn-link {
+  height: auto;
+  padding: var(--s1) var(--s2);
+  background: none;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.btn-link:hover {
+  color: var(--text);
+}
+
+.btn-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  transition:
+    background-color 140ms var(--ease-out),
+    color 140ms var(--ease-out),
+    transform 140ms var(--ease-out);
+}
+
+.icon-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
+  background: var(--surface-press);
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.input {
+  width: 100%;
+  height: 40px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-sm);
+  background: var(--field);
+  transition:
+    border-color 140ms var(--ease-out),
+    background-color 140ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
+}
+
+.input::placeholder {
+  color: var(--faint);
+}
+
+.input:hover {
+  border-color: color-mix(in srgb, var(--ice) 35%, var(--hairline-strong));
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--ice);
+  background: var(--field-focus);
+  box-shadow: 0 0 0 3px var(--ice-soft);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}

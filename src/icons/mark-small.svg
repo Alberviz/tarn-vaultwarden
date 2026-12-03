@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f4470"/>
+      <stop offset="1" stop-color="#0d2038"/>
+    </linearGradient>
+    <linearGradient id="ridge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9db3cc"/>
+      <stop offset="1" stop-color="#5a7593"/>
+    </linearGradient>
+    <linearGradient id="snow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6f9fc"/>
+      <stop offset="1" stop-color="#c3d1e0"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b3a6e"/>
+      <stop offset="0.55" stop-color="#1679d6"/>
+      <stop offset="1" stop-color="#5cc8ff"/>
+    </linearGradient>
+    <clipPath id="tile"><rect width="128" height="128" rx="30"/></clipPath>
+    <clipPath id="hole"><path d="M64 50a22 22 0 0 1 12.7 40L82 118H46l5.3-28A22 22 0 0 1 64 50Z"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="128" height="128" fill="url(#sky)"/>
+    <path d="M-6 58 30 26l34 26 34-28 36 34v76H-6Z" fill="url(#ridge)"/>
+    <path d="M-6 62c22-8 44-9 70-5s48 3 70-5v82H-6Z" fill="url(#snow)"/>
+    <g clip-path="url(#hole)">
+      <rect x="36" y="44" width="56" height="80" fill="url(#water)"/>
+      
+      <path d="M36 50h56" stroke="#06182c" stroke-width="10" opacity=".45"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,455 @@
+{
+  "actionBack": {
+    "message": "Atrás"
+  },
+  "actionCancel": {
+    "message": "Cancelar"
+  },
+  "actionConfirm": {
+    "message": "Confirmar"
+  },
+  "actionContinue": {
+    "message": "Continuar"
+  },
+  "actionCopy": {
+    "message": "Copiar"
+  },
+  "actionCopyPassword": {
+    "message": "Copiar contraseña"
+  },
+  "actionCopyTotp": {
+    "message": "Copiar código de un solo uso"
+  },
+  "actionCopyUsername": {
+    "message": "Copiar usuario"
+  },
+  "actionFill": {
+    "message": "Rellenar"
+  },
+  "actionHide": {
+    "message": "Ocultar"
+  },
+  "actionLock": {
+    "message": "Bloquear"
+  },
+  "actionLogIn": {
+    "message": "Iniciar sesión"
+  },
+  "actionOpen": {
+    "message": "Abrir sitio web"
+  },
+  "actionSendCode": {
+    "message": "Enviarme un código"
+  },
+  "actionSettings": {
+    "message": "Ajustes"
+  },
+  "actionShow": {
+    "message": "Mostrar"
+  },
+  "actionSignOut": {
+    "message": "Cerrar sesión"
+  },
+  "actionSwitchAccount": {
+    "message": "Usar otra cuenta"
+  },
+  "actionSync": {
+    "message": "Sincronizar"
+  },
+  "actionTestConnection": {
+    "message": "Probar conexión"
+  },
+  "actionUnlock": {
+    "message": "Desbloquear"
+  },
+  "clipboardNever": {
+    "message": "Nunca"
+  },
+  "commandFill": {
+    "message": "Rellenar el inicio de sesión de esta página"
+  },
+  "commandLock": {
+    "message": "Bloquear la caja fuerte"
+  },
+  "commandOpen": {
+    "message": "Abrir la caja fuerte"
+  },
+  "connectSubtitle": {
+    "message": "Tu Vaultwarden autoalojado o bitwarden.com. La contraseña maestra nunca sale de este dispositivo."
+  },
+  "connectTitle": {
+    "message": "Conecta tu caja fuerte"
+  },
+  "connectionFailed": {
+    "message": "El servidor no ha respondido como se esperaba."
+  },
+  "connectionOk": {
+    "message": "$1 ha respondido. Todo parece correcto."
+  },
+  "disclaimer": {
+    "message": "Sin relación con Bitwarden Inc. ni con el proyecto Vaultwarden. Bitwarden es una marca de Bitwarden Inc."
+  },
+  "emptyVaultBody": {
+    "message": "Añade inicios de sesión en tu caja fuerte web y sincroniza."
+  },
+  "emptyVaultTitle": {
+    "message": "Tu caja fuerte está vacía"
+  },
+  "errorArgon2": {
+    "message": "Esta cuenta usa Argon2id, que aún no se admite. Cambia a PBKDF2 en los ajustes de tu caja fuerte o sigue la hoja de ruta."
+  },
+  "errorCredentials": {
+    "message": "El correo o la contraseña maestra no son correctos."
+  },
+  "errorCrypto": {
+    "message": "No se han podido descifrar los datos de la caja fuerte."
+  },
+  "errorEmail": {
+    "message": "Introduce el correo de tu cuenta."
+  },
+  "errorNetwork": {
+    "message": "Tarn no ha podido conectar con $1."
+  },
+  "errorNetworkLink": {
+    "message": "Cómo solucionarlo"
+  },
+  "errorServerUrl": {
+    "message": "Introduce una dirección de servidor válida, como https://vault.ejemplo.com."
+  },
+  "errorTwoFactorInvalid": {
+    "message": "Ese código no ha funcionado. Prueba con el actual."
+  },
+  "errorUnexpected": {
+    "message": "Algo ha fallado. Inténtalo de nuevo."
+  },
+  "extensionDescription": {
+    "message": "Desbloquea tu caja fuerte de Vaultwarden o Bitwarden y rellena inicios de sesión y códigos de un solo uso en Tarn."
+  },
+  "extensionName": {
+    "message": "Vaultwarden for Tarn"
+  },
+  "fieldAddress": {
+    "message": "Dirección"
+  },
+  "fieldCardNumber": {
+    "message": "Número"
+  },
+  "fieldCardholder": {
+    "message": "Titular"
+  },
+  "fieldCompany": {
+    "message": "Empresa"
+  },
+  "fieldCustom": {
+    "message": "Campos personalizados"
+  },
+  "fieldEmail": {
+    "message": "Correo"
+  },
+  "fieldEmailPlaceholder": {
+    "message": "tu@ejemplo.com"
+  },
+  "fieldExpiry": {
+    "message": "Caduca"
+  },
+  "fieldFingerprint": {
+    "message": "Huella"
+  },
+  "fieldMasterPassword": {
+    "message": "Contraseña maestra"
+  },
+  "fieldName": {
+    "message": "Nombre"
+  },
+  "fieldNotes": {
+    "message": "Notas"
+  },
+  "fieldPassword": {
+    "message": "Contraseña"
+  },
+  "fieldPhone": {
+    "message": "Teléfono"
+  },
+  "fieldPrivateKey": {
+    "message": "Clave privada"
+  },
+  "fieldPublicKey": {
+    "message": "Clave pública"
+  },
+  "fieldSecurityCode": {
+    "message": "Código de seguridad"
+  },
+  "fieldServer": {
+    "message": "Servidor"
+  },
+  "fieldTotp": {
+    "message": "Código de un solo uso"
+  },
+  "fieldUsername": {
+    "message": "Usuario"
+  },
+  "fieldWebsite": {
+    "message": "sitio web"
+  },
+  "fieldWebsites": {
+    "message": "Sitios web"
+  },
+  "fillInsecureConfirm": {
+    "message": "$1 no es seguro (http). Pulsa Rellenar otra vez para rellenar igualmente."
+  },
+  "fillNavigated": {
+    "message": "La página ha cambiado. Inténtalo de nuevo."
+  },
+  "fillNoAccess": {
+    "message": "Permite Vaultwarden for Tarn en este sitio y vuelve a intentarlo."
+  },
+  "fillNoFields": {
+    "message": "No hay campos de inicio de sesión en esta página."
+  },
+  "fillNoTab": {
+    "message": "Abre un sitio web para rellenar."
+  },
+  "hoursCount": {
+    "message": "$1 h"
+  },
+  "linkIssue": {
+    "message": "Informar de un problema"
+  },
+  "linkPrivacy": {
+    "message": "Privacidad"
+  },
+  "linkSource": {
+    "message": "Código fuente"
+  },
+  "lockOnRestart": {
+    "message": "Al cerrar Tarn"
+  },
+  "minutesCount": {
+    "message": "$1 min"
+  },
+  "no": {
+    "message": "No"
+  },
+  "noMatchesForSite": {
+    "message": "No hay inicios de sesión guardados para este sitio."
+  },
+  "noResultsBody": {
+    "message": "Ningún elemento coincide con «$1»."
+  },
+  "noResultsTitle": {
+    "message": "Sin resultados"
+  },
+  "notConnected": {
+    "message": "Sin conectar"
+  },
+  "optionsAccount": {
+    "message": "Cuenta"
+  },
+  "optionsAutoLock": {
+    "message": "Bloquear tras inactividad"
+  },
+  "optionsAutoLockHelp": {
+    "message": "La caja fuerte siempre se bloquea al cerrar Tarn."
+  },
+  "optionsAutofill": {
+    "message": "Autorrelleno"
+  },
+  "optionsClipboard": {
+    "message": "Borrar secretos copiados"
+  },
+  "optionsClipboardHelp": {
+    "message": "Vacía el portapapeles mientras el popup siga abierto."
+  },
+  "optionsRememberTwoFactor": {
+    "message": "Recordar el segundo paso"
+  },
+  "optionsRememberTwoFactorHelp": {
+    "message": "Guarda un token de dispositivo para que este navegador se salte el segundo paso. Desactívalo para olvidarlo."
+  },
+  "optionsSecurity": {
+    "message": "Seguridad"
+  },
+  "optionsShortcuts": {
+    "message": "Atajos de teclado"
+  },
+  "optionsShortcutsHelp": {
+    "message": "Tarn los asigna si ningún otro atajo los usa."
+  },
+  "optionsSignOut": {
+    "message": "Cerrar sesión en este dispositivo"
+  },
+  "optionsSignOutHelp": {
+    "message": "Bloquea la caja fuerte y olvida el servidor y el correo. Tu caja fuerte sigue en el servidor."
+  },
+  "optionsSubtitle": {
+    "message": "Ajustes"
+  },
+  "optionsUriMatch": {
+    "message": "Detección de coincidencias"
+  },
+  "optionsUriMatchHelp": {
+    "message": "Cómo se compara un sitio guardado con la página, salvo que el elemento indique otra cosa."
+  },
+  "repromptSubtitle": {
+    "message": "«$1» pide tu contraseña maestra."
+  },
+  "repromptTitle": {
+    "message": "Confirma que eres tú"
+  },
+  "searchLabel": {
+    "message": "Buscar en la caja fuerte"
+  },
+  "searchPlaceholder": {
+    "message": "Buscar entre $1 elementos"
+  },
+  "secondsCount": {
+    "message": "$1 s"
+  },
+  "sectionAll": {
+    "message": "Todos"
+  },
+  "sectionFavorites": {
+    "message": "Favoritos"
+  },
+  "sectionResults": {
+    "message": "Resultados"
+  },
+  "sectionThisSite": {
+    "message": "Este sitio"
+  },
+  "sessionExpired": {
+    "message": "Tu sesión ha caducado. Desbloquea de nuevo."
+  },
+  "shortcutLocked": {
+    "message": "Vaultwarden for Tarn está bloqueado. Ábrelo para desbloquearlo."
+  },
+  "shortcutsNone": {
+    "message": "No hay ningún atajo asignado."
+  },
+  "showMore": {
+    "message": "Mostrar $1 más"
+  },
+  "stateLocked": {
+    "message": "Bloqueada"
+  },
+  "stateUnlocked": {
+    "message": "Desbloqueada"
+  },
+  "stepDecrypting": {
+    "message": "Descifrando…"
+  },
+  "stepDeriving": {
+    "message": "Derivando tu clave…"
+  },
+  "stepSendingCode": {
+    "message": "Enviando código…"
+  },
+  "stepSigningIn": {
+    "message": "Iniciando sesión…"
+  },
+  "stepSyncing": {
+    "message": "Descargando tu caja fuerte…"
+  },
+  "toastCopied": {
+    "message": "$1 copiado"
+  },
+  "toastCopiedClears": {
+    "message": "$1 copiado · se borra en $2 s"
+  },
+  "toastCopyFailed": {
+    "message": "No se ha podido copiar"
+  },
+  "toastFilled": {
+    "message": "Rellenado"
+  },
+  "toastSaved": {
+    "message": "Guardado"
+  },
+  "toastSignedOut": {
+    "message": "Sesión cerrada"
+  },
+  "toastSynced": {
+    "message": "Caja fuerte sincronizada"
+  },
+  "totpInvalid": {
+    "message": "Secreto no válido"
+  },
+  "twoFactorAuthenticatorHint": {
+    "message": "Introduce el código de 6 dígitos de tu app de autenticación."
+  },
+  "twoFactorAuthenticatorShort": {
+    "message": "App"
+  },
+  "twoFactorDeviceHint": {
+    "message": "Es un dispositivo nuevo. Introduce el código de verificación enviado a tu correo."
+  },
+  "twoFactorDeviceShort": {
+    "message": "Correo"
+  },
+  "twoFactorEmailHint": {
+    "message": "Pide un código e introduce el que te enviamos por correo."
+  },
+  "twoFactorEmailSent": {
+    "message": "Código enviado. Revisa tu correo."
+  },
+  "twoFactorEmailShort": {
+    "message": "Correo"
+  },
+  "twoFactorRemember": {
+    "message": "Recordar este dispositivo"
+  },
+  "twoFactorTitle": {
+    "message": "Inicio de sesión en dos pasos"
+  },
+  "twoFactorUnsupported": {
+    "message": "Tu cuenta solo ofrece métodos de dos pasos que esta extensión aún no admite. Añade una app de autenticación o el correo a tu cuenta."
+  },
+  "twoFactorYubiKeyHint": {
+    "message": "Conecta tu YubiKey y tócala."
+  },
+  "twoFactorYubiKeyShort": {
+    "message": "YubiKey"
+  },
+  "typeCard": {
+    "message": "Tarjeta"
+  },
+  "typeIdentity": {
+    "message": "Identidad"
+  },
+  "typeLogin": {
+    "message": "Inicio de sesión"
+  },
+  "typeNote": {
+    "message": "Nota segura"
+  },
+  "typeSshKey": {
+    "message": "Clave SSH"
+  },
+  "unlockTitle": {
+    "message": "Tu caja fuerte está bloqueada"
+  },
+  "untitled": {
+    "message": "Sin título"
+  },
+  "uriMatch0": {
+    "message": "Dominio base"
+  },
+  "uriMatch1": {
+    "message": "Host"
+  },
+  "uriMatch2": {
+    "message": "Empieza por"
+  },
+  "uriMatch3": {
+    "message": "Exacta"
+  },
+  "vaultTitle": {
+    "message": "Caja fuerte"
+  },
+  "versionLabel": {
+    "message": "Versión $1"
+  },
+  "yes": {
+    "message": "Sí"
+  }
+}

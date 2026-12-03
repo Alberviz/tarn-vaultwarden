@@ -1,0 +1,455 @@
+{
+  "actionBack": {
+    "message": "Back"
+  },
+  "actionCancel": {
+    "message": "Cancel"
+  },
+  "actionConfirm": {
+    "message": "Confirm"
+  },
+  "actionContinue": {
+    "message": "Continue"
+  },
+  "actionCopy": {
+    "message": "Copy"
+  },
+  "actionCopyPassword": {
+    "message": "Copy password"
+  },
+  "actionCopyTotp": {
+    "message": "Copy one-time code"
+  },
+  "actionCopyUsername": {
+    "message": "Copy username"
+  },
+  "actionFill": {
+    "message": "Fill"
+  },
+  "actionHide": {
+    "message": "Hide"
+  },
+  "actionLock": {
+    "message": "Lock"
+  },
+  "actionLogIn": {
+    "message": "Log in"
+  },
+  "actionOpen": {
+    "message": "Open website"
+  },
+  "actionSendCode": {
+    "message": "Email me a code"
+  },
+  "actionSettings": {
+    "message": "Settings"
+  },
+  "actionShow": {
+    "message": "Show"
+  },
+  "actionSignOut": {
+    "message": "Sign out"
+  },
+  "actionSwitchAccount": {
+    "message": "Use another account"
+  },
+  "actionSync": {
+    "message": "Sync vault"
+  },
+  "actionTestConnection": {
+    "message": "Test connection"
+  },
+  "actionUnlock": {
+    "message": "Unlock"
+  },
+  "clipboardNever": {
+    "message": "Never"
+  },
+  "commandFill": {
+    "message": "Fill the login for this page"
+  },
+  "commandLock": {
+    "message": "Lock the vault"
+  },
+  "commandOpen": {
+    "message": "Open the vault"
+  },
+  "connectSubtitle": {
+    "message": "Your self-hosted Vaultwarden, or bitwarden.com. The master password never leaves this device."
+  },
+  "connectTitle": {
+    "message": "Connect your vault"
+  },
+  "connectionFailed": {
+    "message": "The server did not answer as expected."
+  },
+  "connectionOk": {
+    "message": "$1 answered. Everything looks right."
+  },
+  "disclaimer": {
+    "message": "Not affiliated with Bitwarden Inc. or the Vaultwarden project. Bitwarden is a trademark of Bitwarden Inc."
+  },
+  "emptyVaultBody": {
+    "message": "Add logins in your web vault, then sync."
+  },
+  "emptyVaultTitle": {
+    "message": "Your vault is empty"
+  },
+  "errorArgon2": {
+    "message": "This account uses Argon2id, which is not supported yet. Switch to PBKDF2 in your vault settings, or follow the roadmap."
+  },
+  "errorCredentials": {
+    "message": "Email or master password is incorrect."
+  },
+  "errorCrypto": {
+    "message": "The vault data could not be decrypted."
+  },
+  "errorEmail": {
+    "message": "Enter the email of your account."
+  },
+  "errorNetwork": {
+    "message": "Tarn could not reach $1."
+  },
+  "errorNetworkLink": {
+    "message": "How to fix it"
+  },
+  "errorServerUrl": {
+    "message": "Enter a valid server address, such as https://vault.example.com."
+  },
+  "errorTwoFactorInvalid": {
+    "message": "That code didn’t work. Try the current one."
+  },
+  "errorUnexpected": {
+    "message": "Something went wrong. Try again."
+  },
+  "extensionDescription": {
+    "message": "Unlock your Vaultwarden or Bitwarden vault and fill logins and one-time codes in Tarn."
+  },
+  "extensionName": {
+    "message": "Vaultwarden for Tarn"
+  },
+  "fieldAddress": {
+    "message": "Address"
+  },
+  "fieldCardNumber": {
+    "message": "Number"
+  },
+  "fieldCardholder": {
+    "message": "Cardholder"
+  },
+  "fieldCompany": {
+    "message": "Company"
+  },
+  "fieldCustom": {
+    "message": "Custom fields"
+  },
+  "fieldEmail": {
+    "message": "Email"
+  },
+  "fieldEmailPlaceholder": {
+    "message": "you@example.com"
+  },
+  "fieldExpiry": {
+    "message": "Expires"
+  },
+  "fieldFingerprint": {
+    "message": "Fingerprint"
+  },
+  "fieldMasterPassword": {
+    "message": "Master password"
+  },
+  "fieldName": {
+    "message": "Name"
+  },
+  "fieldNotes": {
+    "message": "Notes"
+  },
+  "fieldPassword": {
+    "message": "Password"
+  },
+  "fieldPhone": {
+    "message": "Phone"
+  },
+  "fieldPrivateKey": {
+    "message": "Private key"
+  },
+  "fieldPublicKey": {
+    "message": "Public key"
+  },
+  "fieldSecurityCode": {
+    "message": "Security code"
+  },
+  "fieldServer": {
+    "message": "Server"
+  },
+  "fieldTotp": {
+    "message": "One-time code"
+  },
+  "fieldUsername": {
+    "message": "Username"
+  },
+  "fieldWebsite": {
+    "message": "website"
+  },
+  "fieldWebsites": {
+    "message": "Websites"
+  },
+  "fillInsecureConfirm": {
+    "message": "$1 is not secure (http). Press Fill again to fill anyway."
+  },
+  "fillNavigated": {
+    "message": "The page changed. Try again."
+  },
+  "fillNoAccess": {
+    "message": "Allow Vaultwarden for Tarn on this site first, then try again."
+  },
+  "fillNoFields": {
+    "message": "No login fields found on this page."
+  },
+  "fillNoTab": {
+    "message": "Open a website to fill."
+  },
+  "hoursCount": {
+    "message": "$1 h"
+  },
+  "linkIssue": {
+    "message": "Report a problem"
+  },
+  "linkPrivacy": {
+    "message": "Privacy"
+  },
+  "linkSource": {
+    "message": "Source code"
+  },
+  "lockOnRestart": {
+    "message": "When Tarn quits"
+  },
+  "minutesCount": {
+    "message": "$1 min"
+  },
+  "no": {
+    "message": "No"
+  },
+  "noMatchesForSite": {
+    "message": "No logins saved for this site."
+  },
+  "noResultsBody": {
+    "message": "No item matches “$1”."
+  },
+  "noResultsTitle": {
+    "message": "Nothing found"
+  },
+  "notConnected": {
+    "message": "Not connected"
+  },
+  "optionsAccount": {
+    "message": "Account"
+  },
+  "optionsAutoLock": {
+    "message": "Lock after inactivity"
+  },
+  "optionsAutoLockHelp": {
+    "message": "The vault always locks when Tarn quits."
+  },
+  "optionsAutofill": {
+    "message": "Autofill"
+  },
+  "optionsClipboard": {
+    "message": "Clear copied secrets"
+  },
+  "optionsClipboardHelp": {
+    "message": "Clears the clipboard while the popup stays open."
+  },
+  "optionsRememberTwoFactor": {
+    "message": "Remember two-step login"
+  },
+  "optionsRememberTwoFactorHelp": {
+    "message": "Keeps a device token so this browser skips the second step. Turn off to forget it."
+  },
+  "optionsSecurity": {
+    "message": "Security"
+  },
+  "optionsShortcuts": {
+    "message": "Keyboard shortcuts"
+  },
+  "optionsShortcutsHelp": {
+    "message": "Tarn binds these when no other shortcut uses them."
+  },
+  "optionsSignOut": {
+    "message": "Sign out of this device"
+  },
+  "optionsSignOutHelp": {
+    "message": "Locks the vault and forgets the server and email. Your vault stays on the server."
+  },
+  "optionsSubtitle": {
+    "message": "Settings"
+  },
+  "optionsUriMatch": {
+    "message": "Default match detection"
+  },
+  "optionsUriMatchHelp": {
+    "message": "How a saved website is compared with the page, unless the item says otherwise."
+  },
+  "repromptSubtitle": {
+    "message": "“$1” asks for your master password."
+  },
+  "repromptTitle": {
+    "message": "Confirm it’s you"
+  },
+  "searchLabel": {
+    "message": "Search the vault"
+  },
+  "searchPlaceholder": {
+    "message": "Search $1 items"
+  },
+  "secondsCount": {
+    "message": "$1 s"
+  },
+  "sectionAll": {
+    "message": "All items"
+  },
+  "sectionFavorites": {
+    "message": "Favorites"
+  },
+  "sectionResults": {
+    "message": "Results"
+  },
+  "sectionThisSite": {
+    "message": "This site"
+  },
+  "sessionExpired": {
+    "message": "Your session expired. Unlock again."
+  },
+  "shortcutLocked": {
+    "message": "Vaultwarden for Tarn is locked. Open it to unlock."
+  },
+  "shortcutsNone": {
+    "message": "No shortcut is bound."
+  },
+  "showMore": {
+    "message": "Show $1 more"
+  },
+  "stateLocked": {
+    "message": "Locked"
+  },
+  "stateUnlocked": {
+    "message": "Unlocked"
+  },
+  "stepDecrypting": {
+    "message": "Decrypting…"
+  },
+  "stepDeriving": {
+    "message": "Deriving your key…"
+  },
+  "stepSendingCode": {
+    "message": "Sending code…"
+  },
+  "stepSigningIn": {
+    "message": "Signing in…"
+  },
+  "stepSyncing": {
+    "message": "Downloading your vault…"
+  },
+  "toastCopied": {
+    "message": "$1 copied"
+  },
+  "toastCopiedClears": {
+    "message": "$1 copied · clears in $2 s"
+  },
+  "toastCopyFailed": {
+    "message": "Could not copy"
+  },
+  "toastFilled": {
+    "message": "Filled"
+  },
+  "toastSaved": {
+    "message": "Saved"
+  },
+  "toastSignedOut": {
+    "message": "Signed out"
+  },
+  "toastSynced": {
+    "message": "Vault synced"
+  },
+  "totpInvalid": {
+    "message": "Invalid secret"
+  },
+  "twoFactorAuthenticatorHint": {
+    "message": "Enter the 6-digit code from your authenticator app."
+  },
+  "twoFactorAuthenticatorShort": {
+    "message": "App"
+  },
+  "twoFactorDeviceHint": {
+    "message": "This is a new device. Enter the verification code sent to your email."
+  },
+  "twoFactorDeviceShort": {
+    "message": "Email"
+  },
+  "twoFactorEmailHint": {
+    "message": "Ask for a code, then enter the one we email you."
+  },
+  "twoFactorEmailSent": {
+    "message": "Code sent. Check your inbox."
+  },
+  "twoFactorEmailShort": {
+    "message": "Email"
+  },
+  "twoFactorRemember": {
+    "message": "Remember this device"
+  },
+  "twoFactorTitle": {
+    "message": "Two-step login"
+  },
+  "twoFactorUnsupported": {
+    "message": "Your account only offers two-step methods this extension does not support yet. Add an authenticator app or email to your account."
+  },
+  "twoFactorYubiKeyHint": {
+    "message": "Insert your YubiKey and touch it."
+  },
+  "twoFactorYubiKeyShort": {
+    "message": "YubiKey"
+  },
+  "typeCard": {
+    "message": "Card"
+  },
+  "typeIdentity": {
+    "message": "Identity"
+  },
+  "typeLogin": {
+    "message": "Login"
+  },
+  "typeNote": {
+    "message": "Secure note"
+  },
+  "typeSshKey": {
+    "message": "SSH key"
+  },
+  "unlockTitle": {
+    "message": "Your vault is locked"
+  },
+  "untitled": {
+    "message": "Untitled"
+  },
+  "uriMatch0": {
+    "message": "Base domain"
+  },
+  "uriMatch1": {
+    "message": "Host"
+  },
+  "uriMatch2": {
+    "message": "Starts with"
+  },
+  "uriMatch3": {
+    "message": "Exact"
+  },
+  "vaultTitle": {
+    "message": "Vault"
+  },
+  "versionLabel": {
+    "message": "Version $1"
+  },
+  "yes": {
+    "message": "Yes"
+  }
+}

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Vaultwarden for Tarn</title>
+    <link rel="stylesheet" href="/ui/tokens.css" />
+    <link rel="stylesheet" href="/options/options.css" />
+    <script type="module" src="/options/options.js"></script>
+  </head>
+  <body>
+    <div class="page">
+      <header class="hero">
+        <img class="hero-mark" src="/icons/mark.svg" width="56" height="56" alt="" />
+        <div>
+          <h1 data-i18n="extensionName">Vaultwarden for Tarn</h1>
+          <p class="hero-sub" data-i18n="optionsSubtitle"></p>
+        </div>
+      </header>
+
+      <section class="card" aria-labelledby="account-title">
+        <h2 id="account-title" data-i18n="optionsAccount"></h2>
+        <div class="row">
+          <div>
+            <div class="row-label" data-i18n="fieldServer"></div>
+            <div class="row-value" id="server-value"></div>
+          </div>
+          <button class="btn btn-quiet" type="button" id="test-connection" data-i18n="actionTestConnection"></button>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-label" data-i18n="fieldEmail"></div>
+            <div class="row-value" id="email-value"></div>
+          </div>
+          <span class="badge" id="lock-state"></span>
+        </div>
+        <div id="connection-result" class="result" hidden></div>
+        <div class="row">
+          <div>
+            <div class="row-label" data-i18n="optionsSignOut"></div>
+            <div class="row-help" data-i18n="optionsSignOutHelp"></div>
+          </div>
+          <button class="btn btn-danger" type="button" id="sign-out" data-i18n="actionSignOut"></button>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="security-title">
+        <h2 id="security-title" data-i18n="optionsSecurity"></h2>
+        <label class="row" for="auto-lock">
+          <div>
+            <div class="row-label" data-i18n="optionsAutoLock"></div>
+            <div class="row-help" data-i18n="optionsAutoLockHelp"></div>
+          </div>
+          <select class="input select" id="auto-lock"></select>
+        </label>
+        <label class="row" for="clipboard">
+          <div>
+            <div class="row-label" data-i18n="optionsClipboard"></div>
+            <div class="row-help" data-i18n="optionsClipboardHelp"></div>
+          </div>
+          <select class="input select" id="clipboard"></select>
+        </label>
+        <label class="row" for="remember-2fa">
+          <div>
+            <div class="row-label" data-i18n="optionsRememberTwoFactor"></div>
+            <div class="row-help" data-i18n="optionsRememberTwoFactorHelp"></div>
+          </div>
+          <input class="switch" type="checkbox" role="switch" id="remember-2fa" />
+        </label>
+      </section>
+
+      <section class="card" aria-labelledby="fill-title">
+        <h2 id="fill-title" data-i18n="optionsAutofill"></h2>
+        <label class="row" for="uri-match">
+          <div>
+            <div class="row-label" data-i18n="optionsUriMatch"></div>
+            <div class="row-help" data-i18n="optionsUriMatchHelp"></div>
+          </div>
+          <select class="input select" id="uri-match"></select>
+        </label>
+        <div class="row">
+          <div>
+            <div class="row-label" data-i18n="optionsShortcuts"></div>
+            <div class="row-help" data-i18n="optionsShortcutsHelp"></div>
+          </div>
+          <dl class="keys" id="shortcuts"></dl>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <span id="version"></span>
+        <nav>
+          <a href="https://github.com/Alberviz/tarn-vaultwarden" target="_blank" rel="noreferrer" data-i18n="linkSource"></a>
+          <a
+            href="https://github.com/Alberviz/tarn-vaultwarden/blob/main/PRIVACY.md"
+            target="_blank"
+            rel="noreferrer"
+            data-i18n="linkPrivacy"
+          ></a>
+          <a
+            href="https://github.com/Alberviz/tarn-vaultwarden/issues/new/choose"
+            target="_blank"
+            rel="noreferrer"
+            data-i18n="linkIssue"
+          ></a>
+        </nav>
+      </footer>
+      <p class="disclaimer" data-i18n="disclaimer"></p>
+    </div>
+    <div id="toast" class="toast" role="status" hidden></div>
+  </body>
+</html>
