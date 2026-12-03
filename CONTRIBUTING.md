@@ -22,16 +22,16 @@ The extension itself is the plain JavaScript in `src/`. There is no bundler and 
 
 ## Checks
 
-| Command                    | What it does                                                                     |
-| -------------------------- | -------------------------------------------------------------------------------- |
-| `npm run lint`             | ESLint, including the rule that forbids comments in `src/`                       |
-| `npm run format:check`     | Prettier in check mode; `npm run format` rewrites files                          |
-| `npm run check`            | Validates `src/manifest.json` and the contents of the package                    |
-| `npm test`                 | Unit tests with `node --test`                                                    |
-| `npm run test:integration` | Runs the extension's protocol code against a real Vaultwarden server in Docker   |
-| `npm run test:e2e`         | Fills the login fixtures in `test/e2e/` with the content script in Chromium      |
-| `npm run build`            | Writes the reproducible `dist/vaultwarden-for-tarn.zip` and `dist/SHA256SUMS`    |
-| `npm run verify`           | Lint, format check, manifest check, unit tests and build in one go; what CI runs |
+| Command                    | What it does                                                                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run lint`             | ESLint, including the rule that forbids comments in `src/`                                                                                                    |
+| `npm run format:check`     | Prettier in check mode; `npm run format` rewrites files                                                                                                       |
+| `npm run check`            | Validates `src/manifest.json` and the contents of the package                                                                                                 |
+| `npm test`                 | Unit tests with `node --test`                                                                                                                                 |
+| `npm run test:integration` | Runs the extension's protocol code against a real Vaultwarden server in Docker                                                                                |
+| `npm run test:e2e`         | Fills the login fixtures in `test/e2e/` with the content script in Chromium                                                                                   |
+| `npm run build`            | Writes the reproducible `dist/vaultwarden-for-tarn.zip` and `dist/SHA256SUMS`; files are stored uncompressed, so the hash does not depend on the Node version |
+| `npm run verify`           | Lint, format check, manifest check, unit tests and build in one go; what CI runs                                                                              |
 
 Run `npm run verify` before you open a pull request. The integration tests start a Vaultwarden container, so Docker must be running; CI runs them for you if you cannot.
 
