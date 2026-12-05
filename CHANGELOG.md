@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- The extension asks Tarn for permission to reach your server (`chrome.permissions.request`) before logging in or testing the connection, so a stock Vaultwarden or Bitwarden server works without a reverse-proxy header. This needs a Tarn release that includes Quavon-dev/tarn-browser#210.
+
 ## [0.1.0] - 2026-12-03
 
 The first release: a read-only Vaultwarden and Bitwarden client for Tarn's extension runtime.

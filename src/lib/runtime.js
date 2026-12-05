@@ -1,4 +1,4 @@
-import { BitwardenClient, DEVICE_TYPE_CHROME_EXTENSION } from './api.js';
+import { ApiError, BitwardenClient, DEVICE_TYPE_CHROME_EXTENSION, serverOrigins } from './api.js';
 import { SessionStore } from './session.js';
 
 export const MESSAGE = Object.freeze({
@@ -20,6 +20,14 @@ export function createClient(settings) {
     clientVersion: extensionVersion(),
     device: { type: DEVICE_TYPE_CHROME_EXTENSION, identifier: settings.deviceId, name: 'Tarn' },
   });
+}
+
+export async function ensureServerAccess(serverUrl) {
+  const origins = serverOrigins(serverUrl);
+  if (await chrome.permissions.contains({ origins })) return;
+  if (!(await chrome.permissions.request({ origins }))) {
+    throw new ApiError('Tarn did not allow access to the server', { code: 'server-access' });
+  }
 }
 
 export function sessionStore() {

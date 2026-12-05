@@ -113,6 +113,9 @@
   "errorNetworkLink": {
     "message": "Cómo solucionarlo"
   },
+  "errorServerAccess": {
+    "message": "Tarn necesita tu permiso para conectar con $1."
+  },
   "errorServerUrl": {
     "message": "Introduce una dirección de servidor válida, como https://vault.ejemplo.com."
   },

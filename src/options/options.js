@@ -1,7 +1,7 @@
 import { ApiError } from '../lib/api.js';
 import { displayHost, UriMatch } from '../lib/domain.js';
 import { AUTO_LOCK_CHOICES, CLIPBOARD_CHOICES, forgetAccount, loadSettings, saveSettings } from '../lib/settings.js';
-import { createClient, extensionVersion, lockNow, sessionStore } from '../lib/runtime.js';
+import { createClient, ensureServerAccess, extensionVersion, lockNow, sessionStore } from '../lib/runtime.js';
 import { animate, EASE_OUT, h } from '../ui/dom.js';
 import { localize, t } from '../ui/i18n.js';
 
@@ -57,6 +57,7 @@ async function testConnection() {
   button.disabled = true;
   result.hidden = true;
   try {
+    await ensureServerAccess(settings.serverUrl);
     const ok = await createClient(settings).alive();
     if (!ok) throw new ApiError('alive', { code: 'alive' });
     result.className = 'result';
@@ -64,7 +65,11 @@ async function testConnection() {
   } catch (error) {
     result.className = 'result error';
     result.replaceChildren(
-      error.code === 'network' ? t('errorNetwork', [displayHost(settings.serverUrl)]) : t('connectionFailed'),
+      error.code === 'network'
+        ? t('errorNetwork', [displayHost(settings.serverUrl)])
+        : error.code === 'server-access'
+          ? t('errorServerAccess', [displayHost(settings.serverUrl)])
+          : t('connectionFailed'),
       ' ',
       h('a', { href: TROUBLESHOOTING, target: '_blank', rel: 'noreferrer' }, t('errorNetworkLink')),
     );

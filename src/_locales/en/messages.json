@@ -113,6 +113,9 @@
   "errorNetworkLink": {
     "message": "How to fix it"
   },
+  "errorServerAccess": {
+    "message": "Tarn needs your permission to reach $1."
+  },
   "errorServerUrl": {
     "message": "Enter a valid server address, such as https://vault.example.com."
   },

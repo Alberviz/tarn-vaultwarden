@@ -10,6 +10,7 @@ import {
   activeTab,
   argon2idInWorker,
   createClient,
+  ensureServerAccess,
   isAutoLockDue,
   lockNow,
   MESSAGE,
@@ -115,6 +116,11 @@ function describeError(error) {
       case 'network':
         return {
           text: t('errorNetwork', [displayHost(state.settings.serverUrl) ?? '']),
+          link: { href: TROUBLESHOOTING, label: t('errorNetworkLink') },
+        };
+      case 'server-access':
+        return {
+          text: t('errorServerAccess', [displayHost(state.settings.serverUrl) ?? '']),
           link: { href: TROUBLESHOOTING, label: t('errorNetworkLink') },
         };
       case 'credentials':
@@ -304,6 +310,7 @@ async function unlock(passwordInputEl, busy, twoFactor = undefined) {
       : (twoFactor ?? null);
   busy.start(t('stepDeriving'));
   try {
+    await ensureServerAccess(state.settings.serverUrl);
     const session = await logIn(client, { email: state.settings.email, password, twoFactor: remembered, argon2id: argon2idInWorker });
     passwordInputEl.value = '';
     await finishLogin(client, session, busy);
