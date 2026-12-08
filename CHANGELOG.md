@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Password and EFF passphrase generator in the popup, with configurable length, character classes, minimum digit/symbol counts, ambiguous-character exclusion, syntax-coloured output and entropy estimate.
+- Bottom navigation bar in the unlocked popup to switch between Vault, Generator and Settings.
+
 ### Fixed
 
 - Retry safe read and prelogin requests once when a network error interrupts them, so logging in to a new server succeeds on the first try right after allowing it in Tarn.

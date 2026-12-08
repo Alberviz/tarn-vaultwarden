@@ -451,5 +451,107 @@
   },
   "yes": {
     "message": "Sí"
+  },
+  "tabVault": {
+    "message": "Baúl"
+  },
+  "tabGenerator": {
+    "message": "Generador"
+  },
+  "generatorTitle": {
+    "message": "Generador"
+  },
+  "generatorPassword": {
+    "message": "Contraseña"
+  },
+  "generatorPassphrase": {
+    "message": "Frase de paso"
+  },
+  "actionRegenerate": {
+    "message": "Regenerar"
+  },
+  "actionUsePassword": {
+    "message": "Usar contraseña"
+  },
+  "generatorLength": {
+    "message": "Longitud"
+  },
+  "generatorWords": {
+    "message": "Palabras"
+  },
+  "generatorSeparator": {
+    "message": "Separador"
+  },
+  "separatorHyphen": {
+    "message": "Guion (-)"
+  },
+  "separatorSpace": {
+    "message": "Espacio"
+  },
+  "separatorDot": {
+    "message": "Punto (.)"
+  },
+  "separatorUnderscore": {
+    "message": "Guion bajo (_)"
+  },
+  "separatorNone": {
+    "message": "Ninguno"
+  },
+  "generatorUppercase": {
+    "message": "A–Z"
+  },
+  "generatorLowercase": {
+    "message": "a–z"
+  },
+  "generatorDigits": {
+    "message": "0–9"
+  },
+  "generatorSymbols": {
+    "message": "!@#$"
+  },
+  "generatorAvoidAmbiguous": {
+    "message": "Evitar ambiguos (Il1O0)"
+  },
+  "generatorMinDigits": {
+    "message": "Mín. números"
+  },
+  "generatorMinSymbols": {
+    "message": "Mín. símbolos"
+  },
+  "generatorCapitalize": {
+    "message": "Capitalizar"
+  },
+  "generatorIncludeNumber": {
+    "message": "Incluir número"
+  },
+  "generatorEntropy": {
+    "message": "$1 bits"
+  },
+  "strengthWeak": {
+    "message": "Débil"
+  },
+  "strengthFair": {
+    "message": "Aceptable"
+  },
+  "strengthStrong": {
+    "message": "Fuerte"
+  },
+  "strengthVeryStrong": {
+    "message": "Muy fuerte"
+  },
+  "generatorLabelPassword": {
+    "message": "contraseña"
+  },
+  "generatorLabelPassphrase": {
+    "message": "frase de paso"
+  },
+  "optionsOpenFull": {
+    "message": "Abrir ajustes completos"
+  },
+  "actionDecrease": {
+    "message": "Reducir"
+  },
+  "actionIncrease": {
+    "message": "Aumentar"
   }
 }

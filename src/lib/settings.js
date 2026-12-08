@@ -1,4 +1,5 @@
 import { UriMatch } from './domain.js';
+import { GENERATOR_DEFAULTS, sanitizeGeneratorOptions } from './generator.js';
 
 export const AUTO_LOCK_CHOICES = Object.freeze([1, 5, 15, 30, 60, 240, 0]);
 export const CLIPBOARD_CHOICES = Object.freeze([10, 20, 30, 60, 120, 0]);
@@ -12,6 +13,7 @@ export const DEFAULTS = Object.freeze({
   defaultUriMatch: UriMatch.Domain,
   rememberTwoFactor: false,
   twoFactorRemember: null,
+  generator: GENERATOR_DEFAULTS,
 });
 
 const SETTINGS_KEY = 'settings';
@@ -25,6 +27,7 @@ function sanitize(raw) {
   }
   value.rememberTwoFactor = Boolean(value.rememberTwoFactor);
   if (!value.rememberTwoFactor) value.twoFactorRemember = null;
+  value.generator = sanitizeGeneratorOptions(value.generator);
   return value;
 }
 

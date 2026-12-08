@@ -451,5 +451,107 @@
   },
   "yes": {
     "message": "Yes"
+  },
+  "tabVault": {
+    "message": "Vault"
+  },
+  "tabGenerator": {
+    "message": "Generator"
+  },
+  "generatorTitle": {
+    "message": "Generator"
+  },
+  "generatorPassword": {
+    "message": "Password"
+  },
+  "generatorPassphrase": {
+    "message": "Passphrase"
+  },
+  "actionRegenerate": {
+    "message": "Regenerate"
+  },
+  "actionUsePassword": {
+    "message": "Use password"
+  },
+  "generatorLength": {
+    "message": "Length"
+  },
+  "generatorWords": {
+    "message": "Words"
+  },
+  "generatorSeparator": {
+    "message": "Separator"
+  },
+  "separatorHyphen": {
+    "message": "Hyphen (-)"
+  },
+  "separatorSpace": {
+    "message": "Space"
+  },
+  "separatorDot": {
+    "message": "Period (.)"
+  },
+  "separatorUnderscore": {
+    "message": "Underscore (_)"
+  },
+  "separatorNone": {
+    "message": "None"
+  },
+  "generatorUppercase": {
+    "message": "A–Z"
+  },
+  "generatorLowercase": {
+    "message": "a–z"
+  },
+  "generatorDigits": {
+    "message": "0–9"
+  },
+  "generatorSymbols": {
+    "message": "!@#$"
+  },
+  "generatorAvoidAmbiguous": {
+    "message": "Avoid ambiguous (Il1O0)"
+  },
+  "generatorMinDigits": {
+    "message": "Min. numbers"
+  },
+  "generatorMinSymbols": {
+    "message": "Min. symbols"
+  },
+  "generatorCapitalize": {
+    "message": "Capitalize"
+  },
+  "generatorIncludeNumber": {
+    "message": "Include number"
+  },
+  "generatorEntropy": {
+    "message": "$1 bits"
+  },
+  "strengthWeak": {
+    "message": "Weak"
+  },
+  "strengthFair": {
+    "message": "Fair"
+  },
+  "strengthStrong": {
+    "message": "Strong"
+  },
+  "strengthVeryStrong": {
+    "message": "Very strong"
+  },
+  "generatorLabelPassword": {
+    "message": "password"
+  },
+  "generatorLabelPassphrase": {
+    "message": "passphrase"
+  },
+  "optionsOpenFull": {
+    "message": "Open full settings"
+  },
+  "actionDecrease": {
+    "message": "Decrease"
+  },
+  "actionIncrease": {
+    "message": "Increase"
   }
 }

@@ -1,9 +1,10 @@
 import { ApiError, TwoFactorProvider, normalizeServerUrl } from '../lib/api.js';
 import { CryptoError, normalizeEmail } from '../lib/crypto.js';
 import { fromBase64, wipe } from '../lib/encoding.js';
-import { displayHost, isInsecureFill } from '../lib/domain.js';
+import { UriMatch, displayHost, isInsecureFill } from '../lib/domain.js';
+import { classifyChar, estimateEntropy, generateSecret, PASS_SEPARATORS, sanitizeGeneratorOptions } from '../lib/generator.js';
 import { accessToken, logIn, openVault, verifyMasterPassword } from '../lib/session.js';
-import { forgetAccount, loadSettings, saveSettings } from '../lib/settings.js';
+import { AUTO_LOCK_CHOICES, CLIPBOARD_CHOICES, forgetAccount, loadSettings, saveSettings } from '../lib/settings.js';
 import { totp } from '../lib/totp.js';
 import { CipherType } from '../lib/vault.js';
 import {
@@ -26,14 +27,22 @@ const TROUBLESHOOTING = 'https://github.com/Alberviz/tarn-vaultwarden/blob/main/
 const MONOGRAM = ['#ff453a', '#ff9f0a', '#d9a400', '#30b158', '#2fb5cc', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#8e8e93'];
 
 const app = document.getElementById('app');
+const tabbarEl = document.getElementById('tabbar');
 const toastEl = document.getElementById('toast');
 const store = sessionStore();
+
+const TABS = [
+  { id: 'vault', icon: 'vault', label: () => t('tabVault') },
+  { id: 'generator', icon: 'dice', label: () => t('tabGenerator') },
+  { id: 'settings', icon: 'settings', label: () => t('actionSettings') },
+];
 
 const state = {
   settings: null,
   meta: null,
   vault: null,
   tab: null,
+  activeTabName: 'vault',
   insecureConfirmed: null,
   query: '',
   limit: PAGE_SIZE,
@@ -46,9 +55,63 @@ let ticker = null;
 let toastTimer = null;
 let clipboardTimer = null;
 
-function setView(node, { from = null } = {}) {
+function ensureTabbar() {
+  if (tabbarEl.childElementCount) return;
+  const indicator = h('span', { class: 'tabbar-indicator', 'aria-hidden': 'true' });
+  tabbarEl.replaceChildren(
+    indicator,
+    ...TABS.map((item) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          role: 'tab',
+          'data-tab': item.id,
+          'aria-selected': 'false',
+          onclick: () => switchTab(item.id),
+        },
+        icon(item.icon, { size: 18 }),
+        h('span', {}, item.label()),
+      ),
+    ),
+  );
+  tabbarEl.setAttribute('role', 'tablist');
+}
+
+function syncTabbar(tab) {
+  if (!tab) {
+    tabbarEl.hidden = true;
+    return;
+  }
+  ensureTabbar();
+  tabbarEl.hidden = false;
+  const index = Math.max(
+    0,
+    TABS.findIndex((item) => item.id === tab),
+  );
+  const indicator = tabbarEl.querySelector('.tabbar-indicator');
+  if (indicator) indicator.style.transform = `translateX(${index * 100}%)`;
+  for (const btn of tabbarEl.querySelectorAll('button[data-tab]')) {
+    btn.setAttribute('aria-selected', String(btn.dataset.tab === tab));
+  }
+}
+
+function switchTab(next) {
+  if (!state.vault || next === state.activeTabName) return;
+  const prevIndex = TABS.findIndex((item) => item.id === state.activeTabName);
+  const nextIndex = TABS.findIndex((item) => item.id === next);
+  const from = nextIndex > prevIndex ? 'right' : 'left';
+  state.activeTabName = next;
+  if (next === 'vault') return renderVault({ from });
+  if (next === 'generator') return renderGenerator({ from });
+  return renderPopupSettings({ from });
+}
+
+function setView(node, { from = null, tab = null } = {}) {
   clearInterval(ticker);
   ticker = null;
+  syncTabbar(tab);
+  if (tab) state.activeTabName = tab;
   const previous = app.firstElementChild;
   clear(app).append(node);
   if (from === 'right') {
@@ -628,7 +691,7 @@ function askMasterPassword(item) {
   });
 }
 
-async function renderVault({ entrance = false, keepScroll = false } = {}) {
+async function renderVault({ entrance = false, keepScroll = false, from = null } = {}) {
   const previousList = app.querySelector('.list');
   const scroll = keepScroll && previousList ? previousList.scrollTop : 0;
   const host = state.tab?.url ? displayHost(state.tab.url) : null;
@@ -660,17 +723,6 @@ async function renderVault({ entrance = false, keepScroll = false } = {}) {
         h('span', {}, `${state.settings.email} · ${displayHost(state.settings.serverUrl)}`),
       ),
       syncButton,
-      h(
-        'button',
-        {
-          class: 'icon-btn',
-          type: 'button',
-          title: t('actionSettings'),
-          'aria-label': t('actionSettings'),
-          onclick: () => chrome.runtime.openOptionsPage(),
-        },
-        icon('settings', { size: 17 }),
-      ),
       h(
         'button',
         { class: 'icon-btn', type: 'button', title: t('actionLock'), 'aria-label': t('actionLock'), onclick: lock },
@@ -774,7 +826,7 @@ async function renderVault({ entrance = false, keepScroll = false } = {}) {
   });
 
   fillList();
-  setView(view, { from: keepScroll ? 'left' : null });
+  setView(view, { from: from ?? (keepScroll ? 'left' : null), tab: 'vault' });
   list.scrollTop = scroll;
   search.focus();
   if (entrance) {
@@ -1140,6 +1192,433 @@ async function writeClipboard(text) {
       area.remove();
     }
   }
+}
+
+function strengthMeta(bits) {
+  if (bits < 45) return { level: 'weak', label: t('strengthWeak') };
+  if (bits < 70) return { level: 'fair', label: t('strengthFair') };
+  if (bits < 100) return { level: 'strong', label: t('strengthStrong') };
+  return { level: 'very-strong', label: t('strengthVeryStrong') };
+}
+
+function separatorLabel(sep) {
+  if (sep === '-') return t('separatorHyphen');
+  if (sep === ' ') return t('separatorSpace');
+  if (sep === '.') return t('separatorDot');
+  if (sep === '_') return t('separatorUnderscore');
+  return t('separatorNone');
+}
+
+function stepperControl({ value, min, max, onChange }) {
+  const num = h('span', {}, String(value));
+  const dec = h(
+    'button',
+    {
+      type: 'button',
+      'aria-label': t('actionDecrease'),
+      disabled: value <= min,
+      onclick: () => onChange(Math.max(min, value - 1)),
+    },
+    '−',
+  );
+  const inc = h(
+    'button',
+    {
+      type: 'button',
+      'aria-label': t('actionIncrease'),
+      disabled: value >= max,
+      onclick: () => onChange(Math.min(max, value + 1)),
+    },
+    '+',
+  );
+  return h('div', { class: 'stepper' }, dec, num, inc);
+}
+
+function renderGenerator({ onUse = null, from = null } = {}) {
+  let opts = sanitizeGeneratorOptions(state.settings?.generator);
+  let current = '';
+
+  const valueEl = h('div', { class: 'gen-value' });
+  const bitsEl = h('span', {});
+  const strengthEl = h('span', { class: 'gen-strength' });
+  const copyBtn = h(
+    'button',
+    {
+      class: 'icon-btn',
+      type: 'button',
+      title: t('actionCopy'),
+      'aria-label': t('actionCopy'),
+      onclick: () => copy(current, opts.mode === 'passphrase' ? t('generatorLabelPassphrase') : t('generatorLabelPassword'), copyBtn),
+    },
+    icon('copy', { size: 17 }),
+  );
+  const regenIcon = icon('sync', { size: 17 });
+  const regenBtn = h(
+    'button',
+    {
+      class: 'icon-btn',
+      type: 'button',
+      title: t('actionRegenerate'),
+      'aria-label': t('actionRegenerate'),
+      onclick: () => {
+        animate(regenIcon, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(180deg)' }], { duration: 240, easing: EASE_OUT });
+        regenerate(true);
+      },
+    },
+    regenIcon,
+  );
+
+  const pill = h('span', { class: 'seg-pill', 'aria-hidden': 'true' });
+  const pwTab = h(
+    'button',
+    {
+      type: 'button',
+      'aria-pressed': String(opts.mode === 'password'),
+      onclick: () => setMode('password'),
+    },
+    t('generatorPassword'),
+  );
+  const phTab = h(
+    'button',
+    {
+      type: 'button',
+      'aria-pressed': String(opts.mode === 'passphrase'),
+      onclick: () => setMode('passphrase'),
+    },
+    t('generatorPassphrase'),
+  );
+  const seg = h('div', { class: 'seg-track' }, pill, pwTab, phTab);
+  const controlsBox = h('div', { class: 'gen-panel' });
+
+  const renderTokens = (text, animateIn) => {
+    valueEl.replaceChildren(...[...text].map((ch) => h('span', { class: `tok-${classifyChar(ch)}` }, ch)));
+    if (animateIn) {
+      animate(
+        valueEl,
+        [
+          { opacity: 0.35, transform: 'translateY(3px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 150, easing: EASE_OUT },
+      );
+    }
+  };
+
+  const regenerate = (animateIn = false) => {
+    current = generateSecret(opts);
+    renderTokens(current, animateIn);
+    const bits = estimateEntropy(opts);
+    const info = strengthMeta(bits);
+    bitsEl.textContent = t('generatorEntropy', [String(bits)]);
+    strengthEl.textContent = info.label;
+    strengthEl.dataset.level = info.level;
+  };
+
+  const updateOpts = (patch) => {
+    opts = sanitizeGeneratorOptions({ ...opts, ...patch });
+    if (state.settings) {
+      state.settings.generator = opts;
+      saveSettings({ generator: opts }).catch(() => {});
+    }
+    renderControls();
+    regenerate(true);
+  };
+
+  const setMode = (mode) => {
+    if (opts.mode === mode) return;
+    pwTab.setAttribute('aria-pressed', String(mode === 'password'));
+    phTab.setAttribute('aria-pressed', String(mode === 'passphrase'));
+    pill.style.transform = `translateX(${mode === 'passphrase' ? 100 : 0}%)`;
+    updateOpts({ mode });
+  };
+
+  const renderControls = () => {
+    if (opts.mode === 'passphrase') {
+      const wordsNum = h('span', { class: 'gen-range-num' }, String(opts.words));
+      const wordsRange = h('input', {
+        class: 'gen-range',
+        type: 'range',
+        min: '3',
+        max: '10',
+        value: String(opts.words),
+        'aria-label': t('generatorWords'),
+      });
+      wordsRange.addEventListener('input', () => {
+        wordsNum.textContent = wordsRange.value;
+        opts = sanitizeGeneratorOptions({ ...opts, words: Number(wordsRange.value) });
+        regenerate(false);
+      });
+      wordsRange.addEventListener('change', () => updateOpts({ words: Number(wordsRange.value) }));
+
+      const sepSelect = h(
+        'select',
+        { class: 'gen-select', 'aria-label': t('generatorSeparator') },
+        ...PASS_SEPARATORS.map((sep) => h('option', { value: sep, selected: sep === opts.separator }, separatorLabel(sep))),
+      );
+      sepSelect.addEventListener('change', () => updateOpts({ separator: sepSelect.value }));
+
+      const capSwitch = h('input', { class: 'pset-switch', type: 'checkbox', role: 'switch', checked: opts.capitalize });
+      capSwitch.addEventListener('change', () => updateOpts({ capitalize: capSwitch.checked }));
+
+      const numSwitch = h('input', { class: 'pset-switch', type: 'checkbox', role: 'switch', checked: opts.includeNumber });
+      numSwitch.addEventListener('change', () => updateOpts({ includeNumber: numSwitch.checked }));
+
+      controlsBox.replaceChildren(
+        h('div', {}, h('div', { class: 'gen-range-head' }, h('span', {}, t('generatorWords')), wordsNum), wordsRange),
+        h('div', { class: 'gen-row' }, h('span', {}, t('generatorSeparator')), sepSelect),
+        h('label', { class: 'gen-row' }, h('span', {}, t('generatorCapitalize')), capSwitch),
+        h('label', { class: 'gen-row' }, h('span', {}, t('generatorIncludeNumber')), numSwitch),
+      );
+      return;
+    }
+
+    const lenNum = h('span', { class: 'gen-range-num' }, String(opts.length));
+    const lenRange = h('input', {
+      class: 'gen-range',
+      type: 'range',
+      min: '5',
+      max: '128',
+      value: String(opts.length),
+      'aria-label': t('generatorLength'),
+    });
+    lenRange.addEventListener('input', () => {
+      lenNum.textContent = lenRange.value;
+      opts = sanitizeGeneratorOptions({ ...opts, length: Number(lenRange.value) });
+      regenerate(false);
+    });
+    lenRange.addEventListener('change', () => updateOpts({ length: Number(lenRange.value) }));
+
+    const chip = (key, label) =>
+      h(
+        'button',
+        {
+          class: 'chip-btn',
+          type: 'button',
+          'aria-pressed': String(opts[key]),
+          onclick: () => updateOpts({ [key]: !opts[key] }),
+        },
+        label,
+      );
+
+    const ambSwitch = h('input', { class: 'pset-switch', type: 'checkbox', role: 'switch', checked: opts.avoidAmbiguous });
+    ambSwitch.addEventListener('change', () => updateOpts({ avoidAmbiguous: ambSwitch.checked }));
+
+    controlsBox.replaceChildren(
+      h('div', {}, h('div', { class: 'gen-range-head' }, h('span', {}, t('generatorLength')), lenNum), lenRange),
+      h(
+        'div',
+        { class: 'chip-grid' },
+        chip('uppercase', t('generatorUppercase')),
+        chip('lowercase', t('generatorLowercase')),
+        chip('digits', t('generatorDigits')),
+        chip('symbols', t('generatorSymbols')),
+      ),
+      opts.digits &&
+        h(
+          'div',
+          { class: 'gen-row' },
+          h('span', {}, t('generatorMinDigits')),
+          stepperControl({ value: opts.minDigits, min: 0, max: 9, onChange: (minDigits) => updateOpts({ minDigits }) }),
+        ),
+      opts.symbols &&
+        h(
+          'div',
+          { class: 'gen-row' },
+          h('span', {}, t('generatorMinSymbols')),
+          stepperControl({ value: opts.minSymbols, min: 0, max: 9, onChange: (minSymbols) => updateOpts({ minSymbols }) }),
+        ),
+      h('label', { class: 'gen-row' }, h('span', {}, t('generatorAvoidAmbiguous')), ambSwitch),
+    );
+  };
+
+  pill.style.transform = `translateX(${opts.mode === 'passphrase' ? 100 : 0}%)`;
+  renderControls();
+  regenerate(false);
+
+  const head = onUse
+    ? h(
+        'header',
+        { class: 'detail-head' },
+        h(
+          'button',
+          { class: 'icon-btn', type: 'button', title: t('actionBack'), 'aria-label': t('actionBack'), onclick: () => onUse(null) },
+          icon('back', { size: 18 }),
+        ),
+        h('div', { class: 'detail-title' }, h('b', {}, t('generatorTitle'))),
+        h('button', { class: 'fill-btn', type: 'button', onclick: () => onUse(current) }, t('actionUsePassword')),
+      )
+    : h(
+        'header',
+        { class: 'topbar' },
+        brandMark(24),
+        h('div', { class: 'site-chip' }, h('b', {}, t('generatorTitle')), h('span', {}, state.settings.email)),
+        h(
+          'button',
+          { class: 'icon-btn', type: 'button', title: t('actionLock'), 'aria-label': t('actionLock'), onclick: lock },
+          icon('lock', { size: 17 }),
+        ),
+      );
+
+  const view = h(
+    'section',
+    { class: 'view generator' },
+    head,
+    h(
+      'div',
+      { class: 'gen-body' },
+      seg,
+      h(
+        'div',
+        { class: 'gen-card' },
+        h('div', { class: 'gen-output-row' }, valueEl, h('div', { class: 'gen-actions' }, regenBtn, copyBtn)),
+        h('div', { class: 'gen-meta' }, bitsEl, strengthEl),
+      ),
+      controlsBox,
+    ),
+  );
+  setView(view, { from, tab: onUse ? null : 'generator' });
+}
+
+function renderPopupSettings({ from = null } = {}) {
+  const autoLockSelect = h(
+    'select',
+    { class: 'pset-select', 'aria-label': t('optionsAutoLock') },
+    ...AUTO_LOCK_CHOICES.map((v) =>
+      h(
+        'option',
+        { value: String(v), selected: v === state.settings.autoLockMinutes },
+        v === 0 ? t('lockOnRestart') : v < 60 ? t('minutesCount', [String(v)]) : t('hoursCount', [String(v / 60)]),
+      ),
+    ),
+  );
+  const clipSelect = h(
+    'select',
+    { class: 'pset-select', 'aria-label': t('optionsClipboard') },
+    ...CLIPBOARD_CHOICES.map((v) =>
+      h(
+        'option',
+        { value: String(v), selected: v === state.settings.clipboardClearSeconds },
+        v === 0 ? t('clipboardNever') : v < 60 ? t('secondsCount', [String(v)]) : t('minutesCount', [String(v / 60)]),
+      ),
+    ),
+  );
+  const matchSelect = h(
+    'select',
+    { class: 'pset-select', 'aria-label': t('optionsUriMatch') },
+    ...[UriMatch.Domain, UriMatch.Host, UriMatch.StartsWith, UriMatch.Exact].map((v) =>
+      h('option', { value: String(v), selected: v === state.settings.defaultUriMatch }, t(`uriMatch${v}`)),
+    ),
+  );
+  const twoFaSwitch = h('input', {
+    class: 'pset-switch',
+    type: 'checkbox',
+    role: 'switch',
+    checked: state.settings.rememberTwoFactor,
+  });
+
+  const persist = async (patch) => {
+    state.settings = await saveSettings(patch);
+    toast(t('toastSaved'));
+  };
+  autoLockSelect.addEventListener('change', () => persist({ autoLockMinutes: Number(autoLockSelect.value) }));
+  clipSelect.addEventListener('change', () => persist({ clipboardClearSeconds: Number(clipSelect.value) }));
+  matchSelect.addEventListener('change', () => persist({ defaultUriMatch: Number(matchSelect.value) }));
+  twoFaSwitch.addEventListener('change', () => persist({ rememberTwoFactor: twoFaSwitch.checked }));
+
+  const testBtn = h(
+    'button',
+    {
+      class: 'btn btn-quiet',
+      type: 'button',
+      onclick: async () => {
+        testBtn.disabled = true;
+        try {
+          const ok = await createClient(state.settings).alive();
+          if (!ok) throw new ApiError('alive', { code: 'alive' });
+          toast(t('connectionOk', [displayHost(state.settings.serverUrl)]));
+        } catch (error) {
+          toast(error.code === 'network' ? t('errorNetwork', [displayHost(state.settings.serverUrl)]) : t('connectionFailed'), {
+            error: true,
+          });
+        } finally {
+          testBtn.disabled = false;
+        }
+      },
+    },
+    t('actionTestConnection'),
+  );
+
+  const signOutBtn = h(
+    'button',
+    {
+      class: 'btn btn-danger',
+      type: 'button',
+      onclick: async () => {
+        await lockNow(store);
+        await forgetAccount();
+        state.settings = await loadSettings();
+        state.vault = null;
+        state.meta = null;
+        renderConnect();
+      },
+    },
+    t('actionSignOut'),
+  );
+
+  const view = h(
+    'section',
+    { class: 'view popup-settings' },
+    h(
+      'header',
+      { class: 'topbar' },
+      brandMark(24),
+      h('div', { class: 'site-chip' }, h('b', {}, t('actionSettings')), h('span', {}, state.settings.email)),
+      h(
+        'button',
+        { class: 'icon-btn', type: 'button', title: t('actionLock'), 'aria-label': t('actionLock'), onclick: lock },
+        icon('lock', { size: 17 }),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'pset-body' },
+      h(
+        'section',
+        { class: 'pset-card' },
+        h('h2', {}, t('optionsAccount')),
+        h(
+          'div',
+          { class: 'pset-row' },
+          h('div', {}, h('div', {}, t('fieldServer')), h('div', { class: 'pset-meta' }, state.settings.serverUrl)),
+        ),
+        h('div', { class: 'pset-actions' }, testBtn, signOutBtn),
+      ),
+      h(
+        'section',
+        { class: 'pset-card' },
+        h('h2', {}, t('optionsSecurity')),
+        h('label', { class: 'pset-row' }, h('span', {}, t('optionsAutoLock')), autoLockSelect),
+        h('label', { class: 'pset-row' }, h('span', {}, t('optionsClipboard')), clipSelect),
+        h('label', { class: 'pset-row' }, h('span', {}, t('optionsRememberTwoFactor')), twoFaSwitch),
+      ),
+      h(
+        'section',
+        { class: 'pset-card' },
+        h('h2', {}, t('optionsAutofill')),
+        h('label', { class: 'pset-row' }, h('span', {}, t('optionsUriMatch')), matchSelect),
+      ),
+      h(
+        'button',
+        {
+          class: 'btn btn-quiet',
+          type: 'button',
+          onclick: () => chrome.runtime.openOptionsPage(),
+        },
+        t('optionsOpenFull'),
+      ),
+    ),
+  );
+  setView(view, { from, tab: 'settings' });
 }
 
 async function copy(value, label, button = null) {

@@ -26,6 +26,8 @@ const PATHS = {
   terminal: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m7.5 10 2.5 2-2.5 2M12.5 14.5h4"/>',
   logout: '<path d="M9.5 4.5h-3a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h3"/><path d="M15 16.5 19.5 12 15 7.5M19.5 12H9.5"/>',
   external: '<path d="M14 4.5h5.5V10"/><path d="m19.5 4.5-9 9"/>',
+  vault: '<rect x="4" y="4.5" width="16" height="15" rx="3"/><circle cx="12" cy="12" r="3"/><path d="M12 9v6M9 12h6"/>',
+  dice: '<rect x="4.5" y="4.5" width="15" height="15" rx="3.5"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="9" cy="15" r="1"/><circle cx="15" cy="15" r="1"/><circle cx="12" cy="12" r="1"/>',
 };
 
 export function icon(name, { size = 18, className = '' } = {}) {
