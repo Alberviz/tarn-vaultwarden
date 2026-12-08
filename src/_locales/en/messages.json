@@ -637,5 +637,38 @@
   },
   "actionIncrease": {
     "message": "Increase"
+  },
+  "actionFilter": {
+    "message": "Filters"
+  },
+  "actionClearFilters": {
+    "message": "Clear filters"
+  },
+  "filterVault": {
+    "message": "Vault"
+  },
+  "filterCollection": {
+    "message": "Collection"
+  },
+  "filterType": {
+    "message": "Type"
+  },
+  "filterAllVaults": {
+    "message": "All"
+  },
+  "filterPersonalVault": {
+    "message": "Personal"
+  },
+  "filterAllCollections": {
+    "message": "All"
+  },
+  "filterAllFolders": {
+    "message": "All"
+  },
+  "filterAllTypes": {
+    "message": "All"
+  },
+  "noFilteredResultsBody": {
+    "message": "No items match the active filters."
   }
 }

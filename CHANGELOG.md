@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Autofill cards and identities from the popup (including `<select>` expiry/country fields and `<textarea>` addresses) with confirmation on plain `http://` pages for cards and off-screen decoy rejection.
 - Inline autofill menu in a closed Shadow DOM (`mode: 'closed'`) for top-frame login, card and identity fields, requiring trusted user gestures, validating sender tab origin and auto-lock in the background, and never sending secrets before selection.
+- Combinable vault filters (vault/organisation, collection, folder including "No folder", and item type) in a collapsible 2×2 grid alongside search, plus a subtle organisation icon on shared items.
 - Create and edit logins, cards, identities and secure notes (personal or in organisations) with local encryption, full preservation of unedited fields and automatic token refresh on 401.
 - Password and EFF passphrase generator in the popup, with configurable length, character classes, minimum digit/symbol counts, ambiguous-character exclusion, syntax-coloured output and entropy estimate.
 - Bottom navigation bar in the unlocked popup to switch between Vault, Generator and Settings.

@@ -2,6 +2,23 @@ import { unwrapOrganizationKey, unwrapPrivateKey, unwrapSymmetricKey } from './c
 import { displayHost, uriMatches } from './domain.js';
 
 export const CipherType = Object.freeze({ Login: 1, SecureNote: 2, Card: 3, Identity: 4, SshKey: 5 });
+export const PERSONAL_VAULT = 'personal';
+
+function parseTerms(query) {
+  return String(query || '')
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function matchesQuery(summary, terms) {
+  if (!terms.length) return true;
+  const haystack = [summary.name, summary.subtitle, summary.folder, summary.organization, ...summary.hosts]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return terms.every((t) => haystack.includes(t));
+}
 
 export function field(source, name) {
   if (!source || typeof source !== 'object') return undefined;
@@ -250,14 +267,28 @@ export class Vault {
   }
 
   search(query) {
-    const terms = String(query || '')
-      .toLowerCase()
-      .split(/\s+/)
-      .filter(Boolean);
-    if (!terms.length) return this.#summaries;
+    return this.filter({ query });
+  }
+
+  filter({ query = '', type = null, folderId = undefined, organizationId = null, collectionId = null } = {}) {
+    const terms = parseTerms(query);
+    const hasType = type !== null && type !== undefined;
+    const hasFolder = folderId !== undefined;
+    const hasOrg = organizationId !== null && organizationId !== undefined && organizationId !== '';
+    const hasCollection = Boolean(collectionId);
+    if (!terms.length && !hasType && !hasFolder && !hasOrg && !hasCollection) return this.#summaries;
     return this.#summaries.filter((s) => {
-      const haystack = [s.name, s.subtitle, s.folder, s.organization, ...s.hosts].filter(Boolean).join(' ').toLowerCase();
-      return terms.every((t) => haystack.includes(t));
+      if (hasType && s.type !== type) return false;
+      if (hasFolder && s.folderId !== folderId) return false;
+      if (hasOrg) {
+        if (organizationId === PERSONAL_VAULT) {
+          if (s.organizationId !== null) return false;
+        } else if (s.organizationId !== organizationId) {
+          return false;
+        }
+      }
+      if (hasCollection && !s.collectionIds.includes(collectionId)) return false;
+      return matchesQuery(s, terms);
     });
   }
 

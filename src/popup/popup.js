@@ -7,7 +7,7 @@ import { classifyChar, estimateEntropy, generateSecret, PASS_SEPARATORS, sanitiz
 import { logIn, openVault, verifyMasterPassword, withAuth } from '../lib/session.js';
 import { AUTO_LOCK_CHOICES, CLIPBOARD_CHOICES, forgetAccount, loadSettings, saveSettings } from '../lib/settings.js';
 import { totp } from '../lib/totp.js';
-import { CipherType } from '../lib/vault.js';
+import { CipherType, PERSONAL_VAULT } from '../lib/vault.js';
 import {
   activeTab,
   argon2idInWorker,
@@ -19,7 +19,7 @@ import {
   sendFill,
   sessionStore,
 } from '../lib/runtime.js';
-import { animate, clear, EASE_OUT, h } from '../ui/dom.js';
+import { animate, clear, EASE_OUT, h, reducedMotion } from '../ui/dom.js';
 import { t } from '../ui/i18n.js';
 import { brandMark, icon } from '../ui/icons.js';
 
@@ -38,6 +38,13 @@ const TABS = [
   { id: 'settings', icon: 'settings', label: () => t('actionSettings') },
 ];
 
+const EMPTY_FILTERS = Object.freeze({
+  type: null,
+  folderId: undefined,
+  organizationId: null,
+  collectionId: null,
+});
+
 const state = {
   settings: null,
   meta: null,
@@ -46,11 +53,26 @@ const state = {
   activeTabName: 'vault',
   insecureConfirmed: null,
   query: '',
+  filters: { ...EMPTY_FILTERS },
+  filtersOpen: false,
   limit: PAGE_SIZE,
   selected: -1,
   challenge: null,
   reprompted: new Set(),
 };
+
+function hasActiveFilters() {
+  const { type, folderId, organizationId, collectionId } = state.filters;
+  return type !== null || folderId !== undefined || organizationId !== null || collectionId !== null;
+}
+
+function resetVaultViewState() {
+  state.query = '';
+  state.filters = { ...EMPTY_FILTERS };
+  state.filtersOpen = false;
+  state.limit = PAGE_SIZE;
+  state.selected = -1;
+}
 
 let ticker = null;
 let toastTimer = null;
@@ -356,6 +378,7 @@ async function switchAccount() {
   await lockNow(store);
   await forgetAccount();
   state.settings = await loadSettings();
+  resetVaultViewState();
   renderConnect();
 }
 
@@ -605,7 +628,14 @@ function itemRow(item, { match = false } = {}) {
       h(
         'div',
         { class: 'item-text' },
-        h('span', { class: 'item-name' }, item.name || t('untitled'), item.favorite && icon('star', { size: 12 })),
+        h(
+          'span',
+          { class: 'item-name' },
+          h('span', { class: 'item-title' }, item.name || t('untitled')),
+          item.organizationId !== null &&
+            h('span', { class: 'item-org', title: item.organization || t('fieldOrganization') }, icon('org', { size: 12 })),
+          item.favorite && icon('star', { size: 12, className: 'item-star' }),
+        ),
         h('span', { class: 'item-sub' }, item.subtitle ?? item.hosts[0] ?? typeLabel(item.type)),
       ),
     ),
@@ -692,7 +722,47 @@ function askMasterPassword(item) {
   });
 }
 
+const FILTER_TYPES = Object.freeze([
+  { type: CipherType.Login, label: 'typeLogin' },
+  { type: CipherType.Card, label: 'typeCard' },
+  { type: CipherType.Identity, label: 'typeIdentity' },
+  { type: CipherType.SecureNote, label: 'typeNote' },
+  { type: CipherType.SshKey, label: 'typeSshKey' },
+]);
+
+function sanitizeFilters() {
+  if (!state.vault) return;
+  const orgs = state.vault.organizations();
+  const folders = state.vault.folders();
+  if (!orgs.length) {
+    state.filters.organizationId = null;
+    state.filters.collectionId = null;
+  } else if (
+    state.filters.organizationId !== null &&
+    state.filters.organizationId !== PERSONAL_VAULT &&
+    !orgs.some((o) => o.id === state.filters.organizationId)
+  ) {
+    state.filters.organizationId = null;
+  }
+  if (state.filters.organizationId === PERSONAL_VAULT) {
+    state.filters.collectionId = null;
+  } else if (state.filters.collectionId !== null) {
+    const allowed = state.vault.collections(state.filters.organizationId);
+    if (!allowed.some((c) => c.id === state.filters.collectionId)) state.filters.collectionId = null;
+  }
+  if (!folders.length) {
+    state.filters.folderId = undefined;
+  } else if (
+    state.filters.folderId !== undefined &&
+    state.filters.folderId !== null &&
+    !folders.some((f) => f.id === state.filters.folderId)
+  ) {
+    state.filters.folderId = undefined;
+  }
+}
+
 async function renderVault({ entrance = false, keepScroll = false, from = null } = {}) {
+  sanitizeFilters();
   const previousList = app.querySelector('.list');
   const scroll = keepScroll && previousList ? previousList.scrollTop : 0;
   const host = state.tab?.url ? displayHost(state.tab.url) : null;
@@ -709,6 +779,21 @@ async function renderVault({ entrance = false, keepScroll = false, from = null }
     spellcheck: 'false',
     'aria-label': t('searchLabel'),
   });
+  const filterBtn = h(
+    'button',
+    {
+      class: 'icon-btn filter-btn',
+      type: 'button',
+      title: t('actionFilter'),
+      'aria-label': t('actionFilter'),
+      'aria-expanded': String(state.filtersOpen),
+      dataset: { active: String(hasActiveFilters()) },
+      disabled: state.vault.size === 0,
+    },
+    icon('sliders', { size: 17 }),
+    h('span', { class: 'filter-dot', 'aria-hidden': 'true' }),
+  );
+  const filterPanel = h('div', { class: 'filter-panel', hidden: !state.filtersOpen });
   const list = h('div', { class: 'list', role: 'listbox', 'aria-label': t('vaultTitle') });
   const view = h(
     'section',
@@ -735,21 +820,213 @@ async function renderVault({ entrance = false, keepScroll = false, from = null }
         icon('lock', { size: 17 }),
       ),
     ),
-    h('div', { class: 'search' }, icon('search', { size: 16 }), search, !state.query && h('kbd', {}, '/')),
+    h(
+      'div',
+      { class: 'search-row' },
+      h('div', { class: 'search' }, icon('search', { size: 16 }), search, !state.query && h('kbd', {}, '/')),
+      filterBtn,
+    ),
+    filterPanel,
     list,
   );
+
+  const syncFilterIndicator = () => {
+    filterBtn.dataset.active = String(hasActiveFilters());
+  };
+
+  const clearAllFilters = () => {
+    state.filters = { ...EMPTY_FILTERS };
+    state.limit = PAGE_SIZE;
+    renderFilterControls();
+    syncFilterIndicator();
+    fillList();
+  };
+
+  const renderFilterControls = () => {
+    const orgs = state.vault.organizations();
+    const folders = state.vault.folders();
+    const visibleCollections = state.filters.organizationId === PERSONAL_VAULT ? [] : state.vault.collections(state.filters.organizationId);
+    const controls = [];
+
+    if (orgs.length) {
+      const orgSelect = h(
+        'select',
+        { class: 'filter-select', dataset: { active: String(state.filters.organizationId !== null) } },
+        h('option', { value: '', selected: state.filters.organizationId === null }, t('filterAllVaults')),
+        h('option', { value: PERSONAL_VAULT, selected: state.filters.organizationId === PERSONAL_VAULT }, t('filterPersonalVault')),
+        ...orgs.map((o) => h('option', { value: o.id, selected: o.id === state.filters.organizationId }, o.name)),
+      );
+      orgSelect.addEventListener('change', () => {
+        state.filters.organizationId = orgSelect.value || null;
+        if (state.filters.organizationId === PERSONAL_VAULT) {
+          state.filters.collectionId = null;
+        } else if (state.filters.collectionId !== null) {
+          const allowed = state.vault.collections(state.filters.organizationId);
+          if (!allowed.some((c) => c.id === state.filters.collectionId)) state.filters.collectionId = null;
+        }
+        state.limit = PAGE_SIZE;
+        renderFilterControls();
+        syncFilterIndicator();
+        fillList();
+      });
+      controls.push(h('label', { class: 'filter-field' }, h('span', { class: 'filter-label' }, t('filterVault')), orgSelect));
+    }
+
+    if (visibleCollections.length) {
+      const colSelect = h(
+        'select',
+        { class: 'filter-select', dataset: { active: String(state.filters.collectionId !== null) } },
+        h('option', { value: '', selected: state.filters.collectionId === null }, t('filterAllCollections')),
+        ...visibleCollections.map((c) => h('option', { value: c.id, selected: c.id === state.filters.collectionId }, c.name)),
+      );
+      colSelect.addEventListener('change', () => {
+        state.filters.collectionId = colSelect.value || null;
+        state.limit = PAGE_SIZE;
+        renderFilterControls();
+        syncFilterIndicator();
+        fillList();
+      });
+      controls.push(h('label', { class: 'filter-field' }, h('span', { class: 'filter-label' }, t('filterCollection')), colSelect));
+    }
+
+    if (folders.length) {
+      const folderValue = state.filters.folderId === undefined ? 'all' : state.filters.folderId === null ? 'none' : state.filters.folderId;
+      const folderSelect = h(
+        'select',
+        { class: 'filter-select', dataset: { active: String(state.filters.folderId !== undefined) } },
+        h('option', { value: 'all', selected: folderValue === 'all' }, t('filterAllFolders')),
+        h('option', { value: 'none', selected: folderValue === 'none' }, t('editorNoFolder')),
+        ...folders.map((f) => h('option', { value: f.id, selected: f.id === folderValue }, f.name)),
+      );
+      folderSelect.addEventListener('change', () => {
+        state.filters.folderId = folderSelect.value === 'all' ? undefined : folderSelect.value === 'none' ? null : folderSelect.value;
+        state.limit = PAGE_SIZE;
+        renderFilterControls();
+        syncFilterIndicator();
+        fillList();
+      });
+      controls.push(h('label', { class: 'filter-field' }, h('span', { class: 'filter-label' }, t('fieldFolder')), folderSelect));
+    }
+
+    const typeValue = state.filters.type === null ? '' : String(state.filters.type);
+    const typeSelect = h(
+      'select',
+      { class: 'filter-select', dataset: { active: String(state.filters.type !== null) } },
+      h('option', { value: '', selected: typeValue === '' }, t('filterAllTypes')),
+      ...FILTER_TYPES.map((entry) =>
+        h('option', { value: String(entry.type), selected: String(entry.type) === typeValue }, t(entry.label)),
+      ),
+    );
+    typeSelect.addEventListener('change', () => {
+      state.filters.type = typeSelect.value ? Number(typeSelect.value) : null;
+      state.limit = PAGE_SIZE;
+      renderFilterControls();
+      syncFilterIndicator();
+      fillList();
+    });
+    controls.push(h('label', { class: 'filter-field' }, h('span', { class: 'filter-label' }, t('filterType')), typeSelect));
+
+    const children = [h('div', { class: 'filter-grid' }, ...controls)];
+    if (hasActiveFilters()) {
+      children.push(
+        h(
+          'div',
+          { class: 'filter-foot' },
+          h('button', { class: 'filter-clear', type: 'button', onclick: clearAllFilters }, t('actionClearFilters')),
+        ),
+      );
+    }
+    filterPanel.replaceChildren(...children);
+  };
+
+  let filterToggleId = 0;
+  let filterAnims = [];
+  const toggleFilters = (open = !state.filtersOpen) => {
+    if (open === state.filtersOpen) return;
+    state.filtersOpen = open;
+    filterBtn.setAttribute('aria-expanded', String(open));
+    filterToggleId += 1;
+    const myId = filterToggleId;
+    for (const anim of filterAnims) anim.cancel();
+    filterAnims = [];
+
+    if (reducedMotion() || typeof filterPanel.animate !== 'function') {
+      filterPanel.hidden = !open;
+      if (open) filterPanel.querySelector('select')?.focus();
+      return;
+    }
+
+    if (open) {
+      filterPanel.hidden = false;
+      const shift = filterPanel.offsetHeight + 8;
+      const pAnim = filterPanel.animate(
+        [
+          { opacity: 0, transform: 'translateY(-8px) scale(0.97)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 200, easing: EASE_OUT },
+      );
+      const lAnim = list.animate([{ transform: `translateY(${-shift}px)` }, { transform: 'none' }], {
+        duration: 200,
+        easing: EASE_OUT,
+      });
+      filterAnims = [pAnim, lAnim];
+      Promise.all([pAnim.finished, lAnim.finished])
+        .catch(() => undefined)
+        .then(() => {
+          if (filterToggleId === myId) filterAnims = [];
+        });
+      filterPanel.querySelector('select')?.focus();
+      return;
+    }
+
+    const shift = filterPanel.offsetHeight + 8;
+    const pAnim = filterPanel.animate(
+      [
+        { opacity: 1, transform: 'none' },
+        { opacity: 0, transform: 'translateY(-6px) scale(0.97)' },
+      ],
+      { duration: 160, easing: EASE_OUT, fill: 'forwards' },
+    );
+    const lAnim = list.animate([{ transform: 'none' }, { transform: `translateY(${-shift}px)` }], {
+      duration: 160,
+      easing: EASE_OUT,
+      fill: 'forwards',
+    });
+    filterAnims = [pAnim, lAnim];
+    Promise.all([pAnim.finished, lAnim.finished])
+      .then(() => {
+        if (filterToggleId !== myId) return;
+        filterPanel.hidden = true;
+        pAnim.cancel();
+        lAnim.cancel();
+        filterAnims = [];
+      })
+      .catch(() => undefined);
+  };
+
+  filterBtn.addEventListener('click', () => toggleFilters());
+  filterPanel.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      toggleFilters(false);
+      filterBtn.focus();
+    }
+  });
 
   const fillList = () => {
     clear(list);
     state.selected = -1;
     const query = state.query.trim();
+    const active = hasActiveFilters();
+    const filtered = Boolean(query) || active;
     if (state.vault.size === 0) {
       list.append(
         h('div', { class: 'empty' }, icon('folder', { size: 28 }), h('b', {}, t('emptyVaultTitle')), h('span', {}, t('emptyVaultBody'))),
       );
       return;
     }
-    if (!query) {
+    if (!filtered) {
       const matches = sortedMatches();
       if (host) {
         list.append(
@@ -770,9 +1047,9 @@ async function renderVault({ entrance = false, keepScroll = false, from = null }
         favorites.forEach((item) => list.append(itemRow(item)));
       }
     }
-    const results = query ? state.vault.search(query) : state.vault.list();
+    const results = filtered ? state.vault.filter({ query, ...state.filters }) : state.vault.list();
     list.append(
-      h('div', { class: 'section-title' }, query ? t('sectionResults') : t('sectionAll'), h('span', { class: 'count' }, results.length)),
+      h('div', { class: 'section-title' }, filtered ? t('sectionResults') : t('sectionAll'), h('span', { class: 'count' }, results.length)),
     );
     if (!results.length) {
       list.append(
@@ -781,7 +1058,8 @@ async function renderVault({ entrance = false, keepScroll = false, from = null }
           { class: 'empty' },
           icon('search', { size: 26 }),
           h('b', {}, t('noResultsTitle')),
-          h('span', {}, t('noResultsBody', [query])),
+          h('span', {}, query ? t('noResultsBody', [query]) : t('noFilteredResultsBody')),
+          active && h('button', { class: 'btn btn-quiet', type: 'button', onclick: clearAllFilters }, t('actionClearFilters')),
         ),
       );
       return;
@@ -816,6 +1094,9 @@ async function renderVault({ entrance = false, keepScroll = false, from = null }
       event.preventDefault();
       search.value = '';
       search.dispatchEvent(new Event('input'));
+    } else if (event.key === 'Escape' && state.filtersOpen) {
+      event.preventDefault();
+      toggleFilters(false);
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
       moveSelection(list, 1);
@@ -831,6 +1112,7 @@ async function renderVault({ entrance = false, keepScroll = false, from = null }
     }
   });
 
+  renderFilterControls();
   fillList();
   setView(view, { from: from ?? (keepScroll ? 'left' : null), tab: 'vault' });
   list.scrollTop = scroll;
@@ -882,6 +1164,7 @@ async function lock(notice = null) {
   state.vault = null;
   state.meta = null;
   state.reprompted.clear();
+  resetVaultViewState();
   renderUnlock(typeof notice === 'string' ? notice : null);
 }
 
@@ -2058,6 +2341,7 @@ function renderPopupSettings({ from = null } = {}) {
         state.settings = await loadSettings();
         state.vault = null;
         state.meta = null;
+        resetVaultViewState();
         renderConnect();
       },
     },
@@ -2185,6 +2469,8 @@ chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === MESSAGE.locked && state.vault) {
     state.vault = null;
     state.meta = null;
+    state.reprompted.clear();
+    resetVaultViewState();
     renderUnlock();
   }
 });

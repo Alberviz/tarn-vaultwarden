@@ -32,6 +32,9 @@ const PATHS = {
   edit: '<path d="M16.5 4.5 19.5 7.5 8.5 18.5 4.5 19.5 5.5 15.5Z"/>',
   trash:
     '<path d="M5 7h14M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v2M7 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h5a1.5 1.5 0 0 0 1.5-1.5L17 7"/>',
+  sliders:
+    '<path d="M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h10M18 17.5h2"/><circle cx="15" cy="6.5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="17.5" r="2"/>',
+  org: '<rect x="4.5" y="4" width="9.5" height="16" rx="1.5"/><path d="M14 10h4a1.5 1.5 0 0 1 1.5 1.5V20H14M8 8.5h2.5M8 12.5h2.5"/>',
 };
 
 export function icon(name, { size = 18, className = '' } = {}) {

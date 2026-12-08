@@ -637,5 +637,38 @@
   },
   "actionIncrease": {
     "message": "Aumentar"
+  },
+  "actionFilter": {
+    "message": "Filtros"
+  },
+  "actionClearFilters": {
+    "message": "Limpiar filtros"
+  },
+  "filterVault": {
+    "message": "Baúl"
+  },
+  "filterCollection": {
+    "message": "Colección"
+  },
+  "filterType": {
+    "message": "Tipo"
+  },
+  "filterAllVaults": {
+    "message": "Todos"
+  },
+  "filterPersonalVault": {
+    "message": "Personal"
+  },
+  "filterAllCollections": {
+    "message": "Todas"
+  },
+  "filterAllFolders": {
+    "message": "Todas"
+  },
+  "filterAllTypes": {
+    "message": "Todos"
+  },
+  "noFilteredResultsBody": {
+    "message": "Ningún elemento coincide con los filtros activos."
   }
 }
