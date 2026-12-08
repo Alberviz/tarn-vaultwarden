@@ -1,5 +1,5 @@
 import { loadSettings } from './lib/settings.js';
-import { openVault, accessToken } from './lib/session.js';
+import { openVault, withAuth } from './lib/session.js';
 import { totp } from './lib/totp.js';
 import { activeTab, ALARM_AUTO_LOCK, createClient, isAutoLockDue, lockNow, sendFill, sessionStore } from './lib/runtime.js';
 import { CipherType } from './lib/vault.js';
@@ -19,7 +19,7 @@ async function vaultFromSession(store, meta, settings) {
   let sync = await store.cachedSync(meta);
   if (!sync) {
     const client = createClient(settings);
-    sync = await client.sync(await accessToken(client, store, meta));
+    sync = await withAuth(client, store, (token) => client.sync(token));
   }
   return openVault(meta, sync);
 }

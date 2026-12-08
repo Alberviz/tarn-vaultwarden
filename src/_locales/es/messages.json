@@ -1,4 +1,10 @@
 {
+  "actionAdd": {
+    "message": "Añadir elemento"
+  },
+  "actionAddWebsite": {
+    "message": "Añadir sitio web"
+  },
   "actionBack": {
     "message": "Atrás"
   },
@@ -23,6 +29,9 @@
   "actionCopyUsername": {
     "message": "Copiar usuario"
   },
+  "actionEdit": {
+    "message": "Editar"
+  },
   "actionFill": {
     "message": "Rellenar"
   },
@@ -37,6 +46,12 @@
   },
   "actionOpen": {
     "message": "Abrir sitio web"
+  },
+  "actionRemove": {
+    "message": "Quitar"
+  },
+  "actionSave": {
+    "message": "Guardar"
   },
   "actionSendCode": {
     "message": "Enviarme un código"
@@ -89,6 +104,18 @@
   "disclaimer": {
     "message": "Sin relación con Bitwarden Inc. ni con el proyecto Vaultwarden. Bitwarden es una marca de Bitwarden Inc."
   },
+  "editorEditTitle": {
+    "message": "Editar elemento"
+  },
+  "editorNewTitle": {
+    "message": "Nuevo elemento"
+  },
+  "editorNoFolder": {
+    "message": "Sin carpeta"
+  },
+  "editorPersonal": {
+    "message": "Caja fuerte personal"
+  },
   "emptyVaultBody": {
     "message": "Añade inicios de sesión en tu caja fuerte web y sincroniza."
   },
@@ -98,6 +125,9 @@
   "errorKdfUnsupported": {
     "message": "Esta cuenta usa una función de derivación de claves que esta extensión no admite."
   },
+  "errorCollectionRequired": {
+    "message": "Elige al menos una colección."
+  },
   "errorCredentials": {
     "message": "El correo o la contraseña maestra no son correctos."
   },
@@ -106,6 +136,9 @@
   },
   "errorEmail": {
     "message": "Introduce el correo de tu cuenta."
+  },
+  "errorNameRequired": {
+    "message": "Introduce un nombre para este elemento."
   },
   "errorNetwork": {
     "message": "Tarn no ha podido conectar con $1."
@@ -131,14 +164,32 @@
   "fieldAddress": {
     "message": "Dirección"
   },
+  "fieldAddress1": {
+    "message": "Dirección 1"
+  },
+  "fieldAddress2": {
+    "message": "Dirección 2"
+  },
+  "fieldBrand": {
+    "message": "Marca"
+  },
   "fieldCardNumber": {
     "message": "Número"
   },
   "fieldCardholder": {
     "message": "Titular"
   },
+  "fieldCity": {
+    "message": "Ciudad"
+  },
+  "fieldCollections": {
+    "message": "Colecciones"
+  },
   "fieldCompany": {
     "message": "Empresa"
+  },
+  "fieldCountry": {
+    "message": "País"
   },
   "fieldCustom": {
     "message": "Campos personalizados"
@@ -149,11 +200,29 @@
   "fieldEmailPlaceholder": {
     "message": "tu@ejemplo.com"
   },
+  "fieldExpMonth": {
+    "message": "Mes"
+  },
+  "fieldExpYear": {
+    "message": "Año"
+  },
   "fieldExpiry": {
     "message": "Caduca"
   },
+  "fieldFavorite": {
+    "message": "Favorito"
+  },
   "fieldFingerprint": {
     "message": "Huella"
+  },
+  "fieldFirstName": {
+    "message": "Nombre"
+  },
+  "fieldFolder": {
+    "message": "Carpeta"
+  },
+  "fieldLastName": {
+    "message": "Apellidos"
   },
   "fieldMasterPassword": {
     "message": "Contraseña maestra"
@@ -164,11 +233,17 @@
   "fieldNotes": {
     "message": "Notas"
   },
+  "fieldOrganization": {
+    "message": "Organización"
+  },
   "fieldPassword": {
     "message": "Contraseña"
   },
   "fieldPhone": {
     "message": "Teléfono"
+  },
+  "fieldPostalCode": {
+    "message": "Código postal"
   },
   "fieldPrivateKey": {
     "message": "Clave privada"
@@ -176,11 +251,20 @@
   "fieldPublicKey": {
     "message": "Clave pública"
   },
+  "fieldReprompt": {
+    "message": "Pedir contraseña maestra"
+  },
   "fieldSecurityCode": {
     "message": "Código de seguridad"
   },
   "fieldServer": {
     "message": "Servidor"
+  },
+  "fieldState": {
+    "message": "Provincia o estado"
+  },
+  "fieldTitle": {
+    "message": "Tratamiento"
   },
   "fieldTotp": {
     "message": "Código de un solo uso"

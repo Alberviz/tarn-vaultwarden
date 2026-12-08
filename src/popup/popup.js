@@ -1,9 +1,10 @@
 import { ApiError, TwoFactorProvider, normalizeServerUrl } from '../lib/api.js';
+import { buildNewCipher, buildUpdatedCipher, decryptCipherForEdit } from '../lib/cipher.js';
 import { CryptoError, normalizeEmail } from '../lib/crypto.js';
 import { fromBase64, wipe } from '../lib/encoding.js';
 import { UriMatch, displayHost, isInsecureFill } from '../lib/domain.js';
 import { classifyChar, estimateEntropy, generateSecret, PASS_SEPARATORS, sanitizeGeneratorOptions } from '../lib/generator.js';
-import { accessToken, logIn, openVault, verifyMasterPassword } from '../lib/session.js';
+import { logIn, openVault, verifyMasterPassword, withAuth } from '../lib/session.js';
 import { AUTO_LOCK_CHOICES, CLIPBOARD_CHOICES, forgetAccount, loadSettings, saveSettings } from '../lib/settings.js';
 import { totp } from '../lib/totp.js';
 import { CipherType } from '../lib/vault.js';
@@ -722,6 +723,11 @@ async function renderVault({ entrance = false, keepScroll = false, from = null }
         h('b', {}, t('vaultTitle')),
         h('span', {}, `${state.settings.email} · ${displayHost(state.settings.serverUrl)}`),
       ),
+      h(
+        'button',
+        { class: 'icon-btn', type: 'button', title: t('actionAdd'), 'aria-label': t('actionAdd'), onclick: () => renderEditor() },
+        icon('plus', { size: 17 }),
+      ),
       syncButton,
       h(
         'button',
@@ -857,7 +863,7 @@ async function resync(button) {
   button.classList.add('spinning');
   try {
     const client = createClient(state.settings);
-    const sync = await client.sync(await accessToken(client, store, state.meta));
+    const sync = await withAuth(client, store, (token) => client.sync(token));
     await store.save({ ...state.meta, userKeyBytes: fromBase64(state.meta.userKey), sync });
     state.meta = await store.meta();
     state.vault = await openVault(state.meta, sync);
@@ -994,6 +1000,7 @@ async function renderDetail(id) {
     },
     icon('back', { size: 18 }),
   );
+  const canEdit = item.edit && item.type !== CipherType.SshKey;
   const view = h(
     'section',
     { class: 'view detail' },
@@ -1002,6 +1009,12 @@ async function renderDetail(id) {
       { class: 'detail-head' },
       back,
       h('div', { class: 'detail-title' }, monogram(item), h('b', {}, item.name || t('untitled'))),
+      canEdit &&
+        h(
+          'button',
+          { class: 'icon-btn', type: 'button', title: t('actionEdit'), 'aria-label': t('actionEdit'), onclick: () => openEditor(item) },
+          icon('edit', { size: 17 }),
+        ),
       matches &&
         item.type === CipherType.Login &&
         h('button', { class: 'fill-btn', type: 'button', onclick: () => fill(item) }, t('actionFill')),
@@ -1144,6 +1157,477 @@ async function renderDetail(id) {
       renderVault({ keepScroll: true });
     }
   });
+}
+
+const EDITOR_TYPES = Object.freeze([
+  { type: CipherType.Login, label: 'typeLogin' },
+  { type: CipherType.Card, label: 'typeCard' },
+  { type: CipherType.Identity, label: 'typeIdentity' },
+  { type: CipherType.SecureNote, label: 'typeNote' },
+]);
+
+function editorField(label, control) {
+  return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), control);
+}
+
+function editorInput({ value = '', type = 'text', placeholder = '', autocomplete = 'off', mono = false } = {}) {
+  return h('input', {
+    class: `input ${mono ? 'mono' : ''}`.trim(),
+    type,
+    value: value ?? '',
+    placeholder,
+    autocomplete,
+    spellcheck: 'false',
+  });
+}
+
+function editorSecretInput({ value = '', autocomplete = 'off', onGenerate = null } = {}) {
+  const input = editorInput({ value, type: 'password', autocomplete, mono: true });
+  const toggle = h(
+    'button',
+    { type: 'button', class: 'icon-btn', title: t('actionShow'), 'aria-label': t('actionShow') },
+    icon('eye', { size: 16 }),
+  );
+  toggle.addEventListener('click', () => {
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    toggle.replaceChildren(icon(show ? 'eyeOff' : 'eye', { size: 16 }));
+    toggle.title = t(show ? 'actionHide' : 'actionShow');
+    input.focus();
+  });
+  const genButton = onGenerate
+    ? h(
+        'button',
+        { type: 'button', class: 'icon-btn', title: t('tabGenerator'), 'aria-label': t('tabGenerator'), onclick: onGenerate },
+        icon('dice', { size: 16 }),
+      )
+    : null;
+  const actions = genButton ? h('div', { class: 'password-actions' }, genButton, toggle) : toggle;
+  return { input, wrap: h('div', { class: `password-wrap ${genButton ? 'has-actions' : ''}`.trim() }, input, actions) };
+}
+
+async function openEditor(item) {
+  if (item.reprompt && !state.reprompted.has(item.id)) {
+    const ok = await allowSecret(item, 'password');
+    if (!ok) return;
+  }
+  try {
+    const client = createClient(state.settings);
+    const raw = await withAuth(client, store, (token) => client.getCipher(token, item.id));
+    const initial = await decryptCipherForEdit(state.vault, raw);
+    renderEditor({ existing: raw, initial });
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'unauthorized') return lock(t('sessionExpired'));
+    toast(describeError(error).text, { error: true });
+  }
+}
+
+function renderEditor({ existing = null, initial = null, from = 'right' } = {}) {
+  const isEdit = Boolean(existing && initial);
+  const currentTabUrl = state.tab?.url && /^https?:/i.test(state.tab.url) ? state.tab.url : '';
+  const draft = initial ?? {
+    type: CipherType.Login,
+    organizationId: null,
+    folderId: null,
+    collectionIds: [],
+    favorite: false,
+    reprompt: false,
+    viewPassword: true,
+    name: currentTabUrl ? (displayHost(currentTabUrl) ?? '') : '',
+    notes: '',
+    login: { username: '', password: '', totp: '', uris: currentTabUrl ? [{ uri: currentTabUrl, match: null }] : [] },
+    card: { cardholderName: '', brand: '', number: '', expMonth: '', expYear: '', code: '' },
+    identity: {
+      title: '',
+      firstName: '',
+      lastName: '',
+      email: '',
+      phone: '',
+      company: '',
+      username: '',
+      address1: '',
+      address2: '',
+      city: '',
+      state: '',
+      postalCode: '',
+      country: '',
+    },
+  };
+
+  let activeType = draft.type;
+  const status = h('div', { class: 'status', 'aria-live': 'polite' });
+  const saveButton = h('button', { class: 'fill-btn', type: 'submit', form: 'editor-form' }, t('actionSave'));
+  const backButton = h(
+    'button',
+    {
+      class: 'icon-btn',
+      type: 'button',
+      title: t('actionBack'),
+      'aria-label': t('actionBack'),
+      onclick: () => (isEdit ? renderDetail(initial.id) : renderVault({ keepScroll: true })),
+    },
+    icon('back', { size: 18 }),
+  );
+
+  const nameInput = editorInput({ value: draft.name });
+  const folderSelect = h(
+    'select',
+    { class: 'input' },
+    h('option', { value: '' }, t('editorNoFolder')),
+    ...state.vault.folders().map((f) => h('option', { value: f.id, selected: f.id === draft.folderId }, f.name)),
+  );
+
+  const writableOrgs = isEdit ? [] : state.vault.organizations().filter((org) => state.vault.collections(org.id).some((c) => !c.readOnly));
+  const orgSelect = writableOrgs.length
+    ? h(
+        'select',
+        { class: 'input' },
+        h('option', { value: '' }, t('editorPersonal')),
+        ...writableOrgs.map((o) => h('option', { value: o.id, selected: o.id === draft.organizationId }, o.name)),
+      )
+    : null;
+  const collectionsWrap = h('div', { class: 'field', hidden: true });
+  const selectedCollections = new Set();
+
+  const renderCollections = (preset = null) => {
+    clear(collectionsWrap);
+    selectedCollections.clear();
+    const orgId = orgSelect?.value || '';
+    if (!orgId) {
+      collectionsWrap.hidden = true;
+      return;
+    }
+    const cols = state.vault.collections(orgId).filter((c) => !c.readOnly);
+    if (!cols.length) {
+      collectionsWrap.hidden = true;
+      return;
+    }
+    const presetSet = preset?.length ? new Set(preset) : null;
+    const listEl = h(
+      'div',
+      { class: 'collection-list' },
+      ...cols.map((col, idx) => {
+        const checked = presetSet ? presetSet.has(col.id) : idx === 0;
+        const cb = h('input', { type: 'checkbox', value: col.id, checked });
+        if (checked) selectedCollections.add(col.id);
+        cb.addEventListener('change', () => {
+          if (cb.checked) selectedCollections.add(col.id);
+          else selectedCollections.delete(col.id);
+        });
+        return h('label', { class: 'collection-item' }, cb, h('span', {}, col.name));
+      }),
+    );
+    collectionsWrap.append(h('span', { class: 'field-label' }, t('fieldCollections')), listEl);
+    collectionsWrap.hidden = false;
+  };
+  orgSelect?.addEventListener('change', () => renderCollections());
+  if (orgSelect?.value) renderCollections(draft.collectionIds);
+
+  const favInput = h('input', { type: 'checkbox', role: 'switch', checked: Boolean(draft.favorite) });
+  const repromptInput = h('input', { type: 'checkbox', role: 'switch', checked: Boolean(draft.reprompt) });
+  const notesInput = h('textarea', { class: 'input', rows: '3' }, draft.notes ?? '');
+
+  const snapshotDraft = () => ({
+    ...draft,
+    type: activeType,
+    organizationId: isEdit ? initial.organizationId : orgSelect?.value || null,
+    folderId: folderSelect.value || null,
+    collectionIds: [...selectedCollections],
+    favorite: favInput.checked,
+    reprompt: repromptInput.checked,
+    name: nameInput.value,
+    notes: notesInput.value,
+    login: {
+      username: loginControls.username.value,
+      password: loginControls.password ? loginControls.password.input.value : (draft.login?.password ?? ''),
+      totp: loginControls.totp ? loginControls.totp.value : (draft.login?.totp ?? ''),
+      uris: loginControls.uris.map((u) => ({ ...u })),
+    },
+    card: Object.fromEntries(Object.entries(cardControls).map(([k, el]) => [k, 'input' in el ? el.input.value : el.value])),
+    identity: Object.fromEntries(Object.entries(idControls).map(([k, el]) => [k, el.value])),
+  });
+
+  const openGeneratorForPassword = () => {
+    const savedDraft = snapshotDraft();
+    renderGenerator({
+      from: 'right',
+      onUse: (generated) => {
+        if (generated) savedDraft.login.password = generated;
+        renderEditor({ existing, initial: savedDraft, from: 'left' });
+      },
+    });
+  };
+
+  const loginControls = {
+    username: editorInput({ value: draft.login?.username ?? '', autocomplete: 'username' }),
+    password:
+      draft.viewPassword !== false
+        ? editorSecretInput({ value: draft.login?.password ?? '', autocomplete: 'new-password', onGenerate: openGeneratorForPassword })
+        : null,
+    totp: draft.viewPassword !== false ? editorInput({ value: draft.login?.totp ?? '', mono: true }) : null,
+    uris: (draft.login?.uris?.length ? draft.login.uris : [{ uri: '', match: null }]).map((u) => ({ ...u })),
+  };
+
+  const cardControls = {
+    cardholderName: editorInput({ value: draft.card?.cardholderName ?? '' }),
+    brand: editorInput({ value: draft.card?.brand ?? '' }),
+    number: editorInput({ value: draft.card?.number ?? '', mono: true }),
+    expMonth: editorInput({ value: draft.card?.expMonth ?? '', placeholder: 'MM', mono: true }),
+    expYear: editorInput({ value: draft.card?.expYear ?? '', placeholder: 'YYYY', mono: true }),
+    code: editorSecretInput({ value: draft.card?.code ?? '' }),
+  };
+
+  const idControls = {
+    title: editorInput({ value: draft.identity?.title ?? '' }),
+    firstName: editorInput({ value: draft.identity?.firstName ?? '' }),
+    lastName: editorInput({ value: draft.identity?.lastName ?? '' }),
+    email: editorInput({ value: draft.identity?.email ?? '', type: 'email' }),
+    phone: editorInput({ value: draft.identity?.phone ?? '', type: 'tel' }),
+    company: editorInput({ value: draft.identity?.company ?? '' }),
+    username: editorInput({ value: draft.identity?.username ?? '' }),
+    address1: editorInput({ value: draft.identity?.address1 ?? '' }),
+    address2: editorInput({ value: draft.identity?.address2 ?? '' }),
+    city: editorInput({ value: draft.identity?.city ?? '' }),
+    state: editorInput({ value: draft.identity?.state ?? '' }),
+    postalCode: editorInput({ value: draft.identity?.postalCode ?? '' }),
+    country: editorInput({ value: draft.identity?.country ?? '' }),
+  };
+
+  const dynamicSection = h('div', { class: 'editor-section' });
+
+  const renderUriRows = (container) => {
+    clear(container);
+    loginControls.uris.forEach((entry, index) => {
+      const input = editorInput({ value: entry.uri, type: 'url', placeholder: 'https://example.com' });
+      input.addEventListener('input', () => (entry.uri = input.value));
+      const remove = h(
+        'button',
+        {
+          type: 'button',
+          class: 'icon-btn',
+          title: t('actionRemove'),
+          'aria-label': t('actionRemove'),
+          onclick: () => {
+            loginControls.uris.splice(index, 1);
+            if (!loginControls.uris.length) loginControls.uris.push({ uri: '', match: null });
+            renderUriRows(container);
+          },
+        },
+        icon('trash', { size: 15 }),
+      );
+      container.append(h('div', { class: 'uri-row' }, input, remove));
+    });
+  };
+
+  const renderTypeFields = () => {
+    clear(dynamicSection);
+    if (activeType === CipherType.Login) {
+      const uriList = h('div', { class: 'uri-list' });
+      renderUriRows(uriList);
+      const addUri = h(
+        'button',
+        {
+          type: 'button',
+          class: 'btn btn-quiet add-uri-btn',
+          onclick: () => {
+            loginControls.uris.push({ uri: '', match: null });
+            renderUriRows(uriList);
+            uriList.lastElementChild?.querySelector('input')?.focus();
+          },
+        },
+        icon('plus', { size: 14 }),
+        t('actionAddWebsite'),
+      );
+      dynamicSection.append(
+        editorField(t('fieldUsername'), loginControls.username),
+        loginControls.password && editorField(t('fieldPassword'), loginControls.password.wrap),
+        loginControls.totp && editorField(t('fieldTotp'), loginControls.totp),
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, t('fieldWebsites')), uriList, addUri),
+      );
+    } else if (activeType === CipherType.Card) {
+      dynamicSection.append(
+        editorField(t('fieldCardholder'), cardControls.cardholderName),
+        editorField(t('fieldBrand'), cardControls.brand),
+        editorField(t('fieldCardNumber'), cardControls.number),
+        h(
+          'div',
+          { class: 'field-row' },
+          editorField(t('fieldExpMonth'), cardControls.expMonth),
+          editorField(t('fieldExpYear'), cardControls.expYear),
+        ),
+        editorField(t('fieldSecurityCode'), cardControls.code.wrap),
+      );
+    } else if (activeType === CipherType.Identity) {
+      dynamicSection.append(
+        h(
+          'div',
+          { class: 'field-row' },
+          editorField(t('fieldTitle'), idControls.title),
+          editorField(t('fieldFirstName'), idControls.firstName),
+        ),
+        editorField(t('fieldLastName'), idControls.lastName),
+        h('div', { class: 'field-row' }, editorField(t('fieldEmail'), idControls.email), editorField(t('fieldPhone'), idControls.phone)),
+        h(
+          'div',
+          { class: 'field-row' },
+          editorField(t('fieldCompany'), idControls.company),
+          editorField(t('fieldUsername'), idControls.username),
+        ),
+        editorField(t('fieldAddress1'), idControls.address1),
+        editorField(t('fieldAddress2'), idControls.address2),
+        h('div', { class: 'field-row' }, editorField(t('fieldCity'), idControls.city), editorField(t('fieldState'), idControls.state)),
+        h(
+          'div',
+          { class: 'field-row' },
+          editorField(t('fieldPostalCode'), idControls.postalCode),
+          editorField(t('fieldCountry'), idControls.country),
+        ),
+      );
+    }
+  };
+
+  let typeBar = null;
+  if (!isEdit) {
+    const thumb = h('span', { class: 'segmented-thumb', 'aria-hidden': 'true' });
+    const buttons = EDITOR_TYPES.map((entry, idx) => {
+      const btn = h('button', { type: 'button', 'aria-pressed': String(entry.type === activeType) }, t(entry.label));
+      btn.addEventListener('click', () => {
+        if (activeType === entry.type) return;
+        activeType = entry.type;
+        buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === idx)));
+        thumb.style.transform = `translateX(${idx * 100}%)`;
+        renderTypeFields();
+        animate(
+          dynamicSection,
+          [
+            { opacity: 0, transform: 'translateY(4px)' },
+            { opacity: 1, transform: 'none' },
+          ],
+          { duration: 180, easing: EASE_OUT },
+        );
+      });
+      return btn;
+    });
+    const activeIdx = Math.max(
+      0,
+      EDITOR_TYPES.findIndex((e) => e.type === activeType),
+    );
+    thumb.style.transform = `translateX(${activeIdx * 100}%)`;
+    typeBar = h('div', { class: 'segmented', role: 'group' }, thumb, ...buttons);
+  }
+
+  renderTypeFields();
+
+  const form = h(
+    'form',
+    { id: 'editor-form', class: 'editor-form', novalidate: true },
+    status,
+    typeBar,
+    editorField(t('fieldName'), nameInput),
+    dynamicSection,
+    editorField(t('fieldNotes'), notesInput),
+    editorField(t('fieldFolder'), folderSelect),
+    orgSelect && editorField(t('fieldOrganization'), orgSelect),
+    collectionsWrap,
+    h('label', { class: 'editor-toggle' }, h('span', {}, t('fieldFavorite')), favInput),
+    h('label', { class: 'editor-toggle' }, h('span', {}, t('fieldReprompt')), repromptInput),
+  );
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clear(status);
+    const name = nameInput.value.trim();
+    if (!name) {
+      status.append(message(t('errorNameRequired')));
+      nameInput.setAttribute('aria-invalid', 'true');
+      nameInput.focus();
+      return;
+    }
+    nameInput.removeAttribute('aria-invalid');
+
+    const organizationId = isEdit ? initial.organizationId : orgSelect?.value || null;
+    if (!isEdit && organizationId && selectedCollections.size === 0) {
+      status.append(message(t('errorCollectionRequired')));
+      return;
+    }
+
+    const payloadDraft = {
+      type: activeType,
+      organizationId,
+      folderId: folderSelect.value || null,
+      collectionIds: [...selectedCollections],
+      name,
+      notes: notesInput.value,
+      favorite: favInput.checked,
+      reprompt: repromptInput.checked,
+    };
+
+    if (activeType === CipherType.Login) {
+      payloadDraft.login = {
+        username: loginControls.username.value,
+        uris: loginControls.uris.filter((u) => u.uri.trim()),
+      };
+      if (loginControls.password) payloadDraft.login.password = loginControls.password.input.value;
+      if (loginControls.totp) payloadDraft.login.totp = loginControls.totp.value.trim();
+    } else if (activeType === CipherType.Card) {
+      payloadDraft.card = {
+        cardholderName: cardControls.cardholderName.value,
+        brand: cardControls.brand.value,
+        number: cardControls.number.value,
+        expMonth: cardControls.expMonth.value,
+        expYear: cardControls.expYear.value,
+        code: cardControls.code.input.value,
+      };
+    } else if (activeType === CipherType.Identity) {
+      payloadDraft.identity = Object.fromEntries(Object.entries(idControls).map(([k, el]) => [k, el.value]));
+    }
+
+    saveButton.disabled = true;
+    try {
+      const client = createClient(state.settings);
+      let saved;
+      if (isEdit) {
+        const cipher = await buildUpdatedCipher(state.vault, existing, payloadDraft);
+        saved = await withAuth(client, store, (token) => client.updateCipher(token, initial.id, cipher));
+      } else {
+        const { cipher, collectionIds } = await buildNewCipher(state.vault, payloadDraft);
+        saved = organizationId
+          ? await withAuth(client, store, (token) => client.createOrgCipher(token, cipher, collectionIds))
+          : await withAuth(client, store, (token) => client.createCipher(token, cipher));
+      }
+      const sync = await withAuth(client, store, (token) => client.sync(token));
+      await store.save({ ...state.meta, userKeyBytes: fromBase64(state.meta.userKey), sync });
+      state.meta = await store.meta();
+      state.vault = await openVault(state.meta, sync);
+      await store.touch();
+      const savedId = saved?.id ?? saved?.Id ?? initial?.id;
+      toast(t('toastSaved'));
+      if (savedId && state.vault.get(savedId)) await renderDetail(savedId);
+      else await renderVault();
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'unauthorized') return lock(t('sessionExpired'));
+      const info = describeError(error);
+      status.append(message(info.text, { link: info.link }));
+    } finally {
+      saveButton.disabled = false;
+    }
+  });
+
+  const view = h(
+    'section',
+    { class: 'view detail' },
+    h(
+      'header',
+      { class: 'detail-head' },
+      backButton,
+      h('div', { class: 'detail-title' }, h('b', {}, isEdit ? t('editorEditTitle') : t('editorNewTitle'))),
+      saveButton,
+    ),
+    h('div', { class: 'detail-body' }, form),
+  );
+
+  setView(view, { from, tab: null });
+  nameInput.focus();
 }
 
 async function fill(item) {
@@ -1706,7 +2190,7 @@ async function start() {
     let sync = await store.cachedSync(meta);
     if (!sync) {
       const client = createClient(state.settings);
-      sync = await client.sync(await accessToken(client, store, meta));
+      sync = await withAuth(client, store, (token) => client.sync(token));
     }
     state.vault = await openVault(meta, sync);
     await store.touch();

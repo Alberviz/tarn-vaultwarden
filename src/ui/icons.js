@@ -28,6 +28,10 @@ const PATHS = {
   external: '<path d="M14 4.5h5.5V10"/><path d="m19.5 4.5-9 9"/>',
   vault: '<rect x="4" y="4.5" width="16" height="15" rx="3"/><circle cx="12" cy="12" r="3"/><path d="M12 9v6M9 12h6"/>',
   dice: '<rect x="4.5" y="4.5" width="15" height="15" rx="3.5"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="9" cy="15" r="1"/><circle cx="15" cy="15" r="1"/><circle cx="12" cy="12" r="1"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  edit: '<path d="M16.5 4.5 19.5 7.5 8.5 18.5 4.5 19.5 5.5 15.5Z"/>',
+  trash:
+    '<path d="M5 7h14M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v2M7 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h5a1.5 1.5 0 0 0 1.5-1.5L17 7"/>',
 };
 
 export function icon(name, { size = 18, className = '' } = {}) {

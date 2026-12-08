@@ -33,8 +33,9 @@ src/
 │   ├── argon2.js        Argon2id and BLAKE2b in pure JavaScript
 │   ├── argon2-worker.js runs Argon2id off the popup's main thread
 │   ├── api.js           the Bitwarden HTTP API client
-│   ├── session.js       login flow, session storage, token refresh, re-prompt check
-│   ├── vault.js         decrypted view of the vault, lazy secrets, search, matching
+│   ├── cipher.js        local encryption and field-preserving serialisation for create/edit
+│   ├── session.js       login flow, session storage, token refresh (withAuth), re-prompt check
+│   ├── vault.js         decrypted view of the vault, collections, lazy secrets, search, matching
 │   ├── domain.js        URI parsing, public suffix list, Bitwarden match strategies
 │   ├── totp.js          RFC 6238 and Steam Guard codes
 │   ├── settings.js      persistent, validated settings

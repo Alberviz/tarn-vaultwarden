@@ -13,7 +13,10 @@ const KEEP_CIPHER = [
   'type',
   'organizationId',
   'folderId',
+  'collectionIds',
   'favorite',
+  'edit',
+  'viewPassword',
   'reprompt',
   'key',
   'name',
@@ -48,6 +51,7 @@ export function compactSync(sync) {
       organizations: (field(profile, 'organizations') ?? []).map((o) => pick(o, ['id', 'name', 'key'])),
     },
     folders: (field(sync, 'folders') ?? []).map((f) => pick(f, ['id', 'name'])),
+    collections: (field(sync, 'collections') ?? []).map((c) => pick(c, ['id', 'organizationId', 'name', 'readOnly', 'hidePasswords'])),
     ciphers: (field(sync, 'ciphers') ?? [])
       .filter((c) => !field(c, 'deletedDate'))
       .map((c) => {
@@ -167,11 +171,18 @@ export class SessionStore {
   }
 }
 
-export async function accessToken(client, store, meta) {
+async function refreshAccessToken(client, store, meta) {
   const { tokens } = meta;
-  if (tokens.expiresAt - REFRESH_MARGIN_MS > Date.now()) return tokens.accessToken;
-  if (!tokens.refreshToken) throw new ApiError('The session expired', { code: 'unauthorized', status: 401 });
-  const fresh = await client.refresh(tokens.refreshToken);
+  if (!tokens?.refreshToken) throw new ApiError('The session expired', { code: 'unauthorized', status: 401 });
+  let fresh;
+  try {
+    fresh = await client.refresh(tokens.refreshToken);
+  } catch (error) {
+    if (error instanceof ApiError && error.code !== 'network') {
+      throw new ApiError('The session expired', { code: 'unauthorized', status: 401 });
+    }
+    throw error;
+  }
   const next = {
     accessToken: fresh.access_token,
     refreshToken: fresh.refresh_token ?? tokens.refreshToken,
@@ -179,6 +190,26 @@ export async function accessToken(client, store, meta) {
   };
   await store.updateTokens(next);
   return next.accessToken;
+}
+
+export async function accessToken(client, store, meta) {
+  const { tokens } = meta;
+  if (tokens.expiresAt - REFRESH_MARGIN_MS > Date.now()) return tokens.accessToken;
+  return refreshAccessToken(client, store, meta);
+}
+
+export async function withAuth(client, store, action) {
+  const meta = await store.meta();
+  if (!meta) throw new ApiError('The session expired', { code: 'unauthorized', status: 401 });
+  const token = await accessToken(client, store, meta);
+  try {
+    return await action(token);
+  } catch (error) {
+    if (!(error instanceof ApiError) || (error.status !== 401 && error.code !== 'unauthorized')) throw error;
+    const freshMeta = (await store.meta()) ?? meta;
+    const nextToken = await refreshAccessToken(client, store, freshMeta);
+    return action(nextToken);
+  }
 }
 
 export async function verifyMasterPassword(meta, password, { argon2id } = {}) {

@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Create and edit logins, cards, identities and secure notes (personal or in organisations) with local encryption, full preservation of unedited fields and automatic token refresh on 401.
 - Password and EFF passphrase generator in the popup, with configurable length, character classes, minimum digit/symbol counts, ambiguous-character exclusion, syntax-coloured output and entropy estimate.
 - Bottom navigation bar in the unlocked popup to switch between Vault, Generator and Settings.
 

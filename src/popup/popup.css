@@ -794,6 +794,201 @@ body:has(.tabbar:not([hidden])) .toast {
   opacity: 0.7;
 }
 
+.editor-form {
+  display: grid;
+  gap: var(--s3);
+}
+
+.editor-section {
+  display: grid;
+  gap: var(--s3);
+}
+
+.segmented {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 3px;
+  border-radius: var(--r-sm);
+  background: var(--field);
+  border: 1px solid var(--hairline);
+}
+
+.segmented-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / 4);
+  border-radius: calc(var(--r-sm) - 3px);
+  background: var(--surface-press);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  transition: transform 220ms var(--ease-out);
+  pointer-events: none;
+}
+
+.segmented button {
+  position: relative;
+  z-index: 1;
+  height: 30px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: calc(var(--r-sm) - 3px);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 160ms var(--ease-out);
+}
+
+.segmented button[aria-pressed='true'] {
+  color: var(--text);
+}
+
+.editor-form .input {
+  height: 36px;
+}
+
+.editor-form textarea.input {
+  height: auto;
+  min-height: 76px;
+  padding: var(--s2) var(--s3);
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.editor-form select.input {
+  appearance: none;
+  padding-right: var(--s6);
+  background-image: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23a6b8cc%22 stroke-width=%222%22 stroke-linecap=%22round%22%3E%3Cpath d=%22m7 10 5 5 5-5%22/%3E%3C/svg%3E');
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 15px;
+  cursor: pointer;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+}
+
+.uri-list {
+  display: grid;
+  gap: var(--s2);
+}
+
+.uri-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s1);
+  align-items: center;
+}
+
+.editor-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.editor-toggle input {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  border-radius: var(--r-pill);
+  background: var(--surface-press);
+  border: 1px solid var(--hairline-strong);
+  cursor: pointer;
+  transition: background-color 180ms var(--ease-out);
+}
+
+.editor-toggle input::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 200ms var(--ease-spring);
+}
+
+.editor-toggle input:checked {
+  background: var(--accent);
+  border-color: transparent;
+}
+
+.editor-toggle input:checked::after {
+  transform: translateX(16px);
+}
+
+.collection-list {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+}
+
+.collection-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--t-sm);
+  cursor: pointer;
+}
+
+.collection-item input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+.add-uri-btn {
+  justify-self: start;
+  height: 30px;
+  padding: 0 var(--s3);
+  font-size: var(--t-sm);
+}
+
+.password-wrap.has-actions .input {
+  padding-right: 68px;
+}
+
+.password-actions {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.password-actions .icon-btn {
+  position: static;
+  transform: none;
+  width: 28px;
+  height: 28px;
+}
+
 @media (prefers-color-scheme: light) {
   .toast {
     background: #fff;

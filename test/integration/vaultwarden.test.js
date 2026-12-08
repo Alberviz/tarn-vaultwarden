@@ -1,7 +1,8 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { BitwardenClient } from '../../src/lib/api.js';
-import { logIn, openVault, SessionStore, accessToken, verifyMasterPassword } from '../../src/lib/session.js';
+import { buildNewCipher, buildUpdatedCipher, decryptCipherForEdit } from '../../src/lib/cipher.js';
+import { logIn, openVault, SessionStore, accessToken, verifyMasterPassword, withAuth } from '../../src/lib/session.js';
 import { CipherType } from '../../src/lib/vault.js';
 import { totp } from '../../src/lib/totp.js';
 import { TestServer } from './server.js';
@@ -173,4 +174,82 @@ test('an Argon2id account logs in and passes the master password re-prompt', { s
   const meta = { email: argonAccount.email, kdf: session.kdf, encryptedUserKey: session.encryptedUserKey };
   assert.equal(await verifyMasterPassword(meta, argonAccount.password), true);
   assert.equal(await verifyMasterPassword(meta, 'not the password'), false);
+});
+
+test('creates and edits personal and organisation items while preserving unedited fields and refreshing on 401', { skip }, async () => {
+  const api = client();
+  const session = await logIn(api, { email: account.email, password: account.password });
+  const store = new SessionStore(new MemoryArea());
+  const initialSync = await api.sync(session.tokens.accessToken);
+  await store.save({ ...session, serverUrl: SERVER, email: account.email, sync: initialSync });
+
+  let meta = await store.meta();
+  let vault = await openVault(meta, await store.cachedSync(meta));
+  const folder = vault.folders().find((f) => f.name === 'Work');
+  const org = vault.organizations().find((o) => o.name === 'Family');
+  const col = vault.collections(org.id).find((c) => c.name === 'Shared');
+  assert.ok(folder && org && col);
+
+  const personalDraft = await buildNewCipher(vault, {
+    type: CipherType.Login,
+    name: 'Created Login',
+    folderId: folder.id,
+    notes: 'First note',
+    favorite: true,
+    login: { username: 'newuser@example.com', password: 'initial-password', uris: [{ uri: 'https://created.example.com', match: null }] },
+  });
+  const createdPersonal = await withAuth(api, store, (t) => api.createCipher(t, personalDraft.cipher));
+  assert.ok(createdPersonal.id);
+
+  const orgDraft = await buildNewCipher(vault, {
+    type: CipherType.Card,
+    organizationId: org.id,
+    collectionIds: [col.id],
+    name: 'Family Card',
+    card: { cardholderName: 'Family', brand: 'Mastercard', number: '5555444433332222', expMonth: '08', expYear: '2029', code: '456' },
+  });
+  const createdOrg = await withAuth(api, store, (t) => api.createOrgCipher(t, orgDraft.cipher, orgDraft.collectionIds));
+  assert.ok(createdOrg.id);
+
+  const identityDraft = await buildNewCipher(vault, {
+    type: CipherType.Identity,
+    name: 'Personal ID',
+    identity: { firstName: 'Alice', lastName: 'Smith', ssn: '999-00-1111', passportNumber: 'AB123456' },
+  });
+  const createdId = await withAuth(api, store, (t) => api.createCipher(t, identityDraft.cipher));
+
+  const refreshedSync = await withAuth(api, store, (t) => api.sync(t));
+  await store.save({ ...meta, userKeyBytes: session.userKeyBytes, sync: refreshedSync });
+  meta = await store.meta();
+  vault = await openVault(meta, await store.cachedSync(meta));
+
+  assert.equal(await vault.reveal(createdPersonal.id, 'password'), 'initial-password');
+  assert.equal(vault.get(createdOrg.id).organization, 'Family');
+  assert.deepEqual(vault.get(createdOrg.id).collectionIds, [col.id]);
+
+  await store.updateTokens({ ...meta.tokens, accessToken: 'invalid-token', expiresAt: Date.now() + 600_000 });
+  const rawLogin = await withAuth(api, store, (t) => api.getCipher(t, createdPersonal.id));
+  const updatedLoginPayload = await buildUpdatedCipher(vault, rawLogin, {
+    name: 'Created Login Updated',
+    notes: 'Updated note',
+    login: { username: 'newuser@example.com', password: 'rotated-password', uris: [{ uri: 'https://created.example.com', match: null }] },
+  });
+  await withAuth(api, store, (t) => api.updateCipher(t, createdPersonal.id, updatedLoginPayload));
+
+  const rawIdentity = await withAuth(api, store, (t) => api.getCipher(t, createdId.id));
+  const updatedIdPayload = await buildUpdatedCipher(vault, rawIdentity, {
+    name: 'Personal ID',
+    identity: { firstName: 'Alicia', lastName: 'Smith' },
+  });
+  await withAuth(api, store, (t) => api.updateCipher(t, createdId.id, updatedIdPayload));
+
+  const verifyIdentity = await decryptCipherForEdit(vault, await withAuth(api, store, (t) => api.getCipher(t, createdId.id)));
+  assert.equal(verifyIdentity.identity.firstName, 'Alicia');
+  assert.equal(verifyIdentity.identity.ssn, '999-00-1111');
+  assert.equal(verifyIdentity.identity.passportNumber, 'AB123456');
+
+  const finalSync = await withAuth(api, store, (t) => api.sync(t));
+  const finalVault = await openVault(await store.meta(), finalSync);
+  assert.equal(finalVault.get(createdPersonal.id).name, 'Created Login Updated');
+  assert.equal(await finalVault.reveal(createdPersonal.id, 'password'), 'rotated-password');
 });

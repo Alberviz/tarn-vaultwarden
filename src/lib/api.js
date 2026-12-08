@@ -234,4 +234,59 @@ export class BitwardenClient {
     }
     return body;
   }
+
+  async getCipher(accessToken, id) {
+    const { response, body } = await this.#request(
+      `${this.#endpoints.api}/ciphers/${encodeURIComponent(id)}`,
+      {
+        method: 'GET',
+        headers: this.#headers({ Authorization: `Bearer ${accessToken}` }),
+      },
+      { retry: true },
+    );
+    if (response.status === 401) throw new ApiError('The session expired', { code: 'unauthorized', status: 401 });
+    if (!response.ok || !body) {
+      throw new ApiError(errorMessage(body) || 'The item could not be loaded', { code: 'cipher', status: response.status });
+    }
+    return body;
+  }
+
+  async createCipher(accessToken, cipher) {
+    const { response, body } = await this.#request(`${this.#endpoints.api}/ciphers`, {
+      method: 'POST',
+      headers: this.#headers({ Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }),
+      body: JSON.stringify(cipher),
+    });
+    if (response.status === 401) throw new ApiError('The session expired', { code: 'unauthorized', status: 401 });
+    if (!response.ok || !body) {
+      throw new ApiError(errorMessage(body) || 'The item could not be saved', { code: 'cipher', status: response.status });
+    }
+    return body;
+  }
+
+  async createOrgCipher(accessToken, cipher, collectionIds) {
+    const { response, body } = await this.#request(`${this.#endpoints.api}/ciphers/create`, {
+      method: 'POST',
+      headers: this.#headers({ Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ cipher, collectionIds }),
+    });
+    if (response.status === 401) throw new ApiError('The session expired', { code: 'unauthorized', status: 401 });
+    if (!response.ok || !body) {
+      throw new ApiError(errorMessage(body) || 'The item could not be saved', { code: 'cipher', status: response.status });
+    }
+    return body;
+  }
+
+  async updateCipher(accessToken, id, cipher) {
+    const { response, body } = await this.#request(`${this.#endpoints.api}/ciphers/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: this.#headers({ Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }),
+      body: JSON.stringify(cipher),
+    });
+    if (response.status === 401) throw new ApiError('The session expired', { code: 'unauthorized', status: 401 });
+    if (!response.ok || !body) {
+      throw new ApiError(errorMessage(body) || 'The item could not be updated', { code: 'cipher', status: response.status });
+    }
+    return body;
+  }
 }

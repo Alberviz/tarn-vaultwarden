@@ -29,20 +29,29 @@ function last4(number) {
 }
 
 export class Vault {
+  #profileId;
   #userKey;
   #orgKeys;
+  #folders;
+  #organizations;
+  #collections;
   #records;
   #summaries;
 
-  constructor(userKey, orgKeys, records, summaries) {
+  constructor({ profileId, userKey, orgKeys, folders, organizations, collections, records, summaries }) {
+    this.#profileId = profileId;
     this.#userKey = userKey;
     this.#orgKeys = orgKeys;
+    this.#folders = folders;
+    this.#organizations = organizations;
+    this.#collections = collections;
     this.#records = records;
     this.#summaries = summaries;
   }
 
   static async open(userKey, sync) {
     const profile = field(sync, 'profile') ?? {};
+    const profileId = field(profile, 'id') ?? null;
     const orgKeys = new Map();
     const orgNames = new Map();
     const organizations = field(profile, 'organizations') ?? [];
@@ -65,17 +74,61 @@ export class Vault {
     }
 
     const folderNames = new Map();
+    const folders = [];
     await Promise.all(
       (field(sync, 'folders') ?? []).map(async (folder) => {
+        const id = field(folder, 'id');
         try {
-          folderNames.set(field(folder, 'id'), await userKey.decryptToString(field(folder, 'name')));
+          const name = await userKey.decryptToString(field(folder, 'name'));
+          folderNames.set(id, name);
+          folders.push(Object.freeze({ id, name }));
         } catch {
-          folderNames.set(field(folder, 'id'), null);
+          folderNames.set(id, null);
         }
       }),
     );
+    folders.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 
-    const vault = new Vault(userKey, orgKeys, new Map(), []);
+    const collections = [];
+    await Promise.all(
+      (field(sync, 'collections') ?? []).map(async (collection) => {
+        const id = field(collection, 'id');
+        const organizationId = field(collection, 'organizationId');
+        const orgKey = orgKeys.get(organizationId);
+        if (!orgKey) return;
+        try {
+          const name = await orgKey.decryptToString(field(collection, 'name'));
+          collections.push(
+            Object.freeze({
+              id,
+              organizationId,
+              name,
+              readOnly: Boolean(field(collection, 'readOnly')),
+              hidePasswords: Boolean(field(collection, 'hidePasswords')),
+            }),
+          );
+        } catch {
+          return;
+        }
+      }),
+    );
+    collections.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+
+    const orgList = [...orgNames.entries()]
+      .filter(([id]) => orgKeys.has(id))
+      .map(([id, name]) => Object.freeze({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+
+    const vault = new Vault({
+      profileId,
+      userKey,
+      orgKeys,
+      folders: Object.freeze(folders),
+      organizations: Object.freeze(orgList),
+      collections: Object.freeze(collections),
+      records: new Map(),
+      summaries: [],
+    });
     const results = await Promise.all((field(sync, 'ciphers') ?? []).map((cipher) => vault.#load(cipher, folderNames, orgNames)));
     vault.#summaries = results.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
     return vault;
@@ -101,6 +154,9 @@ export class Vault {
     }
     if (!key) return null;
     try {
+      const folderId = field(cipher, 'folderId') ?? null;
+      const organizationId = field(cipher, 'organizationId') ?? null;
+      const rawCollections = field(cipher, 'collectionIds');
       const summary = {
         id,
         type,
@@ -110,9 +166,14 @@ export class Vault {
         uris: [],
         hosts: [],
         favorite: Boolean(field(cipher, 'favorite')),
+        edit: field(cipher, 'edit') !== false,
+        viewPassword: field(cipher, 'viewPassword') !== false,
         reprompt: Number(field(cipher, 'reprompt') ?? 0) === 1,
-        folder: folderNames.get(field(cipher, 'folderId')) ?? null,
-        organization: orgNames.get(field(cipher, 'organizationId')) ?? null,
+        folderId,
+        folder: folderNames.get(folderId) ?? null,
+        organizationId,
+        organization: orgNames.get(organizationId) ?? null,
+        collectionIds: Array.isArray(rawCollections) ? [...rawCollections] : [],
         hasPassword: false,
         hasTotp: false,
         hasNotes: Boolean(field(cipher, 'notes')),
@@ -151,6 +212,27 @@ export class Vault {
 
   get size() {
     return this.#summaries.length;
+  }
+
+  get profileId() {
+    return this.#profileId;
+  }
+
+  folders() {
+    return this.#folders;
+  }
+
+  organizations() {
+    return this.#organizations;
+  }
+
+  collections(organizationId = null) {
+    if (!organizationId) return this.#collections;
+    return this.#collections.filter((c) => c.organizationId === organizationId);
+  }
+
+  encryptionKey(organizationId = null) {
+    return organizationId ? (this.#orgKeys.get(organizationId) ?? null) : this.#userKey;
   }
 
   list() {

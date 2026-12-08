@@ -1,4 +1,10 @@
 {
+  "actionAdd": {
+    "message": "Add item"
+  },
+  "actionAddWebsite": {
+    "message": "Add website"
+  },
   "actionBack": {
     "message": "Back"
   },
@@ -23,6 +29,9 @@
   "actionCopyUsername": {
     "message": "Copy username"
   },
+  "actionEdit": {
+    "message": "Edit"
+  },
   "actionFill": {
     "message": "Fill"
   },
@@ -37,6 +46,12 @@
   },
   "actionOpen": {
     "message": "Open website"
+  },
+  "actionRemove": {
+    "message": "Remove"
+  },
+  "actionSave": {
+    "message": "Save"
   },
   "actionSendCode": {
     "message": "Email me a code"
@@ -89,6 +104,18 @@
   "disclaimer": {
     "message": "Not affiliated with Bitwarden Inc. or the Vaultwarden project. Bitwarden is a trademark of Bitwarden Inc."
   },
+  "editorEditTitle": {
+    "message": "Edit item"
+  },
+  "editorNewTitle": {
+    "message": "New item"
+  },
+  "editorNoFolder": {
+    "message": "No folder"
+  },
+  "editorPersonal": {
+    "message": "Personal vault"
+  },
   "emptyVaultBody": {
     "message": "Add logins in your web vault, then sync."
   },
@@ -98,6 +125,9 @@
   "errorKdfUnsupported": {
     "message": "This account uses a key derivation function this extension does not support."
   },
+  "errorCollectionRequired": {
+    "message": "Choose at least one collection."
+  },
   "errorCredentials": {
     "message": "Email or master password is incorrect."
   },
@@ -106,6 +136,9 @@
   },
   "errorEmail": {
     "message": "Enter the email of your account."
+  },
+  "errorNameRequired": {
+    "message": "Enter a name for this item."
   },
   "errorNetwork": {
     "message": "Tarn could not reach $1."
@@ -131,14 +164,32 @@
   "fieldAddress": {
     "message": "Address"
   },
+  "fieldAddress1": {
+    "message": "Address 1"
+  },
+  "fieldAddress2": {
+    "message": "Address 2"
+  },
+  "fieldBrand": {
+    "message": "Brand"
+  },
   "fieldCardNumber": {
     "message": "Number"
   },
   "fieldCardholder": {
     "message": "Cardholder"
   },
+  "fieldCity": {
+    "message": "City"
+  },
+  "fieldCollections": {
+    "message": "Collections"
+  },
   "fieldCompany": {
     "message": "Company"
+  },
+  "fieldCountry": {
+    "message": "Country"
   },
   "fieldCustom": {
     "message": "Custom fields"
@@ -149,11 +200,29 @@
   "fieldEmailPlaceholder": {
     "message": "you@example.com"
   },
+  "fieldExpMonth": {
+    "message": "Month"
+  },
+  "fieldExpYear": {
+    "message": "Year"
+  },
   "fieldExpiry": {
     "message": "Expires"
   },
+  "fieldFavorite": {
+    "message": "Favorite"
+  },
   "fieldFingerprint": {
     "message": "Fingerprint"
+  },
+  "fieldFirstName": {
+    "message": "First name"
+  },
+  "fieldFolder": {
+    "message": "Folder"
+  },
+  "fieldLastName": {
+    "message": "Last name"
   },
   "fieldMasterPassword": {
     "message": "Master password"
@@ -164,11 +233,17 @@
   "fieldNotes": {
     "message": "Notes"
   },
+  "fieldOrganization": {
+    "message": "Organization"
+  },
   "fieldPassword": {
     "message": "Password"
   },
   "fieldPhone": {
     "message": "Phone"
+  },
+  "fieldPostalCode": {
+    "message": "Postal code"
   },
   "fieldPrivateKey": {
     "message": "Private key"
@@ -176,11 +251,20 @@
   "fieldPublicKey": {
     "message": "Public key"
   },
+  "fieldReprompt": {
+    "message": "Master password re-prompt"
+  },
   "fieldSecurityCode": {
     "message": "Security code"
   },
   "fieldServer": {
     "message": "Server"
+  },
+  "fieldState": {
+    "message": "State or province"
+  },
+  "fieldTitle": {
+    "message": "Title"
   },
   "fieldTotp": {
     "message": "One-time code"
