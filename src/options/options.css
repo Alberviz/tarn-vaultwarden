@@ -20,6 +20,17 @@ body {
   margin-bottom: var(--s3);
 }
 
+.hero > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.hero-back {
+  display: none;
+  flex: none;
+  text-decoration: none;
+}
+
 .hero-mark {
   border-radius: 14px;
   box-shadow:
@@ -62,6 +73,10 @@ body {
   justify-content: space-between;
   gap: var(--s5);
   padding: var(--s4) 0;
+}
+
+.row > :first-child {
+  min-width: 0;
 }
 
 .row + .row,
@@ -137,6 +152,8 @@ body {
 .badge {
   display: inline-flex;
   align-items: center;
+  flex: none;
+  white-space: nowrap;
   gap: 6px;
   padding: 3px 10px;
   border-radius: var(--r-pill);
@@ -169,6 +186,7 @@ body {
   border-radius: var(--r-sm);
   font-size: var(--t-sm);
   line-height: 1.5;
+  overflow-wrap: anywhere;
   background: var(--success-soft);
   color: var(--success);
 }
@@ -199,6 +217,14 @@ body {
 .keys dd {
   margin: 0;
   text-align: right;
+  white-space: nowrap;
+}
+
+.keys dd:only-child {
+  grid-column: 1 / -1;
+  text-align: left;
+  white-space: normal;
+  color: var(--muted);
 }
 
 kbd {
@@ -247,6 +273,7 @@ kbd {
   position: fixed;
   left: 50%;
   bottom: 24px;
+  width: max-content;
   padding: 10px 16px;
   border-radius: var(--r-pill);
   background: color-mix(in srgb, var(--bg-bottom) 80%, #000);
@@ -260,5 +287,90 @@ kbd {
 @media (prefers-color-scheme: light) {
   .toast {
     background: #fff;
+  }
+}
+
+@media (max-width: 520px) {
+  body {
+    background-attachment: scroll;
+  }
+
+  .page {
+    padding: var(--s4) var(--s3) var(--s6);
+    gap: var(--s4);
+  }
+
+  .hero {
+    gap: var(--s3);
+    margin-bottom: var(--s1);
+  }
+
+  .hero-back {
+    display: inline-flex;
+  }
+
+  .hero-mark {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+  }
+
+  .hero h1 {
+    font-size: 18px;
+  }
+
+  .card {
+    padding: var(--s2) var(--s4);
+    border-radius: 14px;
+  }
+
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--s3);
+    padding: var(--s3) 0;
+  }
+
+  .row:has(.switch, .badge) {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .row:has(.switch, .badge) > :first-child {
+    flex: 1;
+  }
+
+  .row-help {
+    max-width: none;
+  }
+
+  .select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .row > .btn {
+    align-self: flex-start;
+  }
+
+  .keys {
+    grid-template-columns: minmax(0, 1fr) auto;
+    white-space: normal;
+  }
+
+  .foot {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--s2);
+  }
+
+  .foot nav {
+    flex-wrap: wrap;
+    gap: var(--s2) var(--s4);
+  }
+
+  .toast {
+    max-width: calc(100vw - var(--s6));
+    text-align: center;
   }
 }

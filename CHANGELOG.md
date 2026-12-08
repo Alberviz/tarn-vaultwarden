@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- Retry safe read and prelogin requests once when a network error interrupts them, so logging in to a new server succeeds on the first try right after allowing it in Tarn.
+- Adapt the settings page to narrow 360 px popups (including a back link to the vault) so controls and long server addresses never overflow horizontally.
+
 ## [0.1.0] - 2026-12-03
 
 The first release: a read-only Vaultwarden and Bitwarden client for Tarn's extension runtime.

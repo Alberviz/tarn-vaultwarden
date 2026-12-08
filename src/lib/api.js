@@ -98,12 +98,29 @@ export class BitwardenClient {
     };
   }
 
-  async #request(url, init) {
+  async #fetchOnce(url, init) {
+    return this.#fetch(url, { ...init, credentials: 'omit', cache: 'no-store', redirect: 'error' });
+  }
+
+  async #request(url, init, { retry = false } = {}) {
     let response;
     try {
-      response = await this.#fetch(url, { ...init, credentials: 'omit', cache: 'no-store', redirect: 'error' });
-    } catch (error) {
-      throw new ApiError('The server could not be reached', { code: 'network', details: String(error?.message || error) });
+      response = await this.#fetchOnce(url, init);
+    } catch (firstError) {
+      if (!retry || firstError?.name === 'AbortError') {
+        throw new ApiError('The server could not be reached', {
+          code: 'network',
+          details: String(firstError?.message || firstError),
+        });
+      }
+      try {
+        response = await this.#fetchOnce(url, init);
+      } catch (error) {
+        throw new ApiError('The server could not be reached', {
+          code: 'network',
+          details: String(error?.message || firstError?.message || error),
+        });
+      }
     }
     const text = await response.text();
     let body = null;
@@ -118,16 +135,20 @@ export class BitwardenClient {
   }
 
   async alive() {
-    const { response } = await this.#request(`${this.#endpoints.api}/alive`, { method: 'GET', headers: this.#headers() });
+    const { response } = await this.#request(`${this.#endpoints.api}/alive`, { method: 'GET', headers: this.#headers() }, { retry: true });
     return response.ok;
   }
 
   async prelogin(email) {
-    const { response, body } = await this.#request(`${this.#endpoints.identity}/accounts/prelogin`, {
-      method: 'POST',
-      headers: this.#headers({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ email }),
-    });
+    const { response, body } = await this.#request(
+      `${this.#endpoints.identity}/accounts/prelogin`,
+      {
+        method: 'POST',
+        headers: this.#headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ email }),
+      },
+      { retry: true },
+    );
     if (!response.ok || !body) {
       throw new ApiError(errorMessage(body) || 'The server refused the login request', { code: 'prelogin', status: response.status });
     }
@@ -199,10 +220,14 @@ export class BitwardenClient {
   }
 
   async sync(accessToken) {
-    const { response, body } = await this.#request(`${this.#endpoints.api}/sync?excludeDomains=true`, {
-      method: 'GET',
-      headers: this.#headers({ Authorization: `Bearer ${accessToken}` }),
-    });
+    const { response, body } = await this.#request(
+      `${this.#endpoints.api}/sync?excludeDomains=true`,
+      {
+        method: 'GET',
+        headers: this.#headers({ Authorization: `Bearer ${accessToken}` }),
+      },
+      { retry: true },
+    );
     if (response.status === 401) throw new ApiError('The session expired', { code: 'unauthorized', status: 401 });
     if (!response.ok || !body) {
       throw new ApiError(errorMessage(body) || 'The vault could not be downloaded', { code: 'sync', status: response.status });
