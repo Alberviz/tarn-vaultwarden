@@ -22,8 +22,8 @@ These were read from Tarn's source (`crates/browser-core/src/tarn_ext/`, `crates
 ```
 src/
 ├── manifest.json
-├── background.js        alarms (auto-lock), keyboard shortcuts, nothing else
-├── content.js           finds login fields and fills them, on request only
+├── background.js        alarms (auto-lock), keyboard shortcuts, inline-menu queries/fill with session-invalidated vault cache
+├── content.js           fills login, card and identity fields and renders the closed Shadow DOM inline menu on trusted focus
 ├── popup/               log in, unlock, two-step login, vault, item detail
 ├── options/             settings page
 ├── ui/                  design tokens, DOM helpers, icons, i18n

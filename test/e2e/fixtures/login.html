@@ -47,6 +47,29 @@
     sr.innerHTML = '<input name=user placeholder=Username><input type=password name=pw>';
   } else if (scenario === 'hidden') {
     root.innerHTML = '<input type=password name=trap style="display:none"><input name=user style="opacity:0"><p>nothing visible</p>';
+  } else if (scenario === 'card') {
+    root.innerHTML =
+      '<form id=pay>' +
+      '<input name=holder autocomplete=cc-name>' +
+      '<input name=num autocomplete=cc-number>' +
+      '<select name=month autocomplete=cc-exp-month><option value="">--</option><option value=04>April</option><option value=12>December</option></select>' +
+      '<select name=year autocomplete=cc-exp-year><option value="">--</option><option value=29>2029</option><option value=30>2030</option></select>' +
+      '<input name=exp autocomplete=cc-exp maxlength=5 placeholder="MM/YY">' +
+      '<input name=cvc autocomplete=cc-csc>' +
+      '<input name=offscreen autocomplete=cc-csc style="position:fixed;left:-9999px;top:0">' +
+      '</form>' +
+      '<form id=other><input name=other_num autocomplete=cc-number></form>';
+  } else if (scenario === 'identity') {
+    root.innerHTML =
+      '<form>' +
+      '<input name=fname autocomplete=given-name>' +
+      '<input name=lname autocomplete=family-name>' +
+      '<input name=mail autocomplete=email>' +
+      '<input name=tel autocomplete=tel>' +
+      '<textarea name=addr autocomplete=street-address></textarea>' +
+      '<input name=zip autocomplete=postal-code>' +
+      '<select name=country autocomplete=country-name><option value="">--</option><option value=ES>Spain</option><option value=US>United States</option></select>' +
+      '</form>';
   }
-  document.querySelectorAll('input').forEach(track);
+  document.querySelectorAll('input, select, textarea').forEach(track);
 </script>

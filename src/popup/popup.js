@@ -1001,6 +1001,9 @@ async function renderDetail(id) {
     icon('back', { size: 18 }),
   );
   const canEdit = item.edit && item.type !== CipherType.SshKey;
+  const canFill =
+    Boolean(state.tab?.url && /^https?:/i.test(state.tab.url)) &&
+    ((matches && item.type === CipherType.Login) || item.type === CipherType.Card || item.type === CipherType.Identity);
   const view = h(
     'section',
     { class: 'view detail' },
@@ -1015,9 +1018,7 @@ async function renderDetail(id) {
           { class: 'icon-btn', type: 'button', title: t('actionEdit'), 'aria-label': t('actionEdit'), onclick: () => openEditor(item) },
           icon('edit', { size: 17 }),
         ),
-      matches &&
-        item.type === CipherType.Login &&
-        h('button', { class: 'fill-btn', type: 'button', onclick: () => fill(item) }, t('actionFill')),
+      canFill && h('button', { class: 'fill-btn', type: 'button', onclick: () => fill(item) }, t('actionFill')),
     ),
     body,
   );
@@ -1632,26 +1633,40 @@ function renderEditor({ existing = null, initial = null, from = 'right' } = {}) 
 
 async function fill(item) {
   if (!state.tab?.url) return toast(t('fillNoTab'), { error: true });
-  if (!(await allowSecret(item, 'password'))) return;
-  if (item.uris.some((u) => isInsecureFill(u.uri, state.tab.url)) && state.insecureConfirmed !== item.id) {
+  const secretField = item.type === CipherType.Card ? 'cardNumber' : 'password';
+  if (!(await allowSecret(item, secretField))) return;
+  const insecureLogin = item.type === CipherType.Login && item.uris.some((u) => isInsecureFill(u.uri, state.tab.url));
+  const insecureCard = item.type === CipherType.Card && state.tab.url.startsWith('http:');
+  if ((insecureLogin || insecureCard) && state.insecureConfirmed !== item.id) {
     state.insecureConfirmed = item.id;
     return toast(t('fillInsecureConfirm', [displayHost(state.tab.url)]), { error: true, duration: 5000 });
   }
   state.insecureConfirmed = null;
-  const totpSecret = item.hasTotp ? await state.vault.reveal(item.id, 'totp') : null;
-  let result;
-  try {
-    result = await sendFill(state.tab, {
+  let payload;
+  let totpSecret = null;
+  if (item.type === CipherType.Card) {
+    const detail = await state.vault.detail(item.id);
+    payload = { card: detail.card };
+  } else if (item.type === CipherType.Identity) {
+    const detail = await state.vault.detail(item.id);
+    payload = { identity: detail.identity };
+  } else {
+    totpSecret = item.hasTotp ? await state.vault.reveal(item.id, 'totp') : null;
+    payload = {
       username: item.username,
       password: await state.vault.reveal(item.id, 'password'),
       totp: totpSecret ? (await totp(totpSecret)).code : null,
-    });
+    };
+  }
+  let result;
+  try {
+    result = await sendFill(state.tab, payload);
   } catch {
     return toast(t('fillNoAccess'), { error: true });
   }
   if (!result?.ok) return toast(t(result?.reason === 'navigated' ? 'fillNavigated' : 'fillNoFields'), { error: true });
   await store.touch();
-  if (item.hasTotp && result.filled.password && totpSecret) {
+  if (item.type === CipherType.Login && item.hasTotp && result.filled.password && totpSecret) {
     await copy((await totp(totpSecret)).code, t('fieldTotp'));
   }
   toast(t('toastFilled'));

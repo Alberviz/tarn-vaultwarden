@@ -6,6 +6,8 @@ export const MESSAGE = Object.freeze({
   probe: 'tvw:probe',
   locked: 'tvw:locked',
   unlocked: 'tvw:unlocked',
+  inlineQuery: 'tvw:inline-query',
+  inlineFill: 'tvw:inline-fill',
 });
 
 export const ALARM_AUTO_LOCK = 'auto-lock';
@@ -51,9 +53,9 @@ export function isAutoLockDue(meta, settings, now = Date.now()) {
   return now - meta.lastUsedAt >= settings.autoLockMinutes * 60 * 1000;
 }
 
-export async function sendFill(tab, credentials) {
+export async function sendFill(tab, payload) {
   const expectedOrigin = new URL(tab.url).origin;
-  return chrome.tabs.sendMessage(tab.id, { type: MESSAGE.fill, expectedOrigin, ...credentials }, { frameId: 0 });
+  return chrome.tabs.sendMessage(tab.id, { type: MESSAGE.fill, expectedOrigin, ...payload }, { frameId: 0 });
 }
 
 export function argon2idInWorker(params) {

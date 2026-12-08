@@ -40,13 +40,15 @@ The master password is never stored. `chrome.storage.session` is kept by Tarn's 
 
 ## Autofill rules
 
-- Filling happens only after a user action: a click in the popup or the fill shortcut.
+- Filling happens only after a user action: a click in the popup, the fill shortcut, or two trusted gestures (`event.isTrusted === true`) in the closed Shadow DOM inline menu.
+- The inline menu queries the background only on a trusted field focus, receives only item names and subtitles (never passwords, TOTP seeds, card numbers or security codes), and validates `sender.id`, `sender.frameId === 0`, `sender.tab.url` and auto-lock state on every request before decrypting a chosen item.
 - Only the top frame is filled. On Linux, Tarn does not deliver messages from subframes, and filling cross-origin frames is how password managers are usually phished.
 - The page's origin must still be the one the popup matched; a navigation in between cancels the fill.
-- Only visible, enabled fields are filled; decoy fields hidden with `display: none`, `visibility: hidden` or zero opacity are skipped.
+- Only visible, enabled fields are filled; decoy fields hidden with `display: none`, `visibility: hidden`, zero opacity, `clip`/`clip-path` or off-screen coordinates are skipped.
+- Card and identity fills from the inline menu are scoped to the active `<form>` (or nearest container); cards are never offered inline on plain `http://` pages and require a second confirmation from the popup.
 - Fields marked `autocomplete="new-password"` are never filled with an existing password.
-- An `https` item on an `http` page asks for a second confirmation.
-- Items with "master password re-prompt" need the master password, checked locally against the encrypted account key, before any secret is shown, copied or filled; the shortcut skips them.
+- An `https` item on an `http` page asks for a second confirmation from the popup and is omitted from the inline menu.
+- Items with "master password re-prompt" need the master password, checked locally against the encrypted account key, before any secret is shown, copied or filled; the shortcut and the inline menu skip them.
 - Base-domain matching uses the full public suffix list, so sites on shared hosting suffixes never match each other.
 
 ## Threat model
