@@ -55,9 +55,9 @@ export function endpoints(serverUrl) {
   return { base, api: `${base}/api`, identity: `${base}/identity` };
 }
 
-export function originPattern(serverUrl) {
-  const url = new URL(normalizeServerUrl(serverUrl));
-  return `${url.protocol}//${url.hostname}/*`;
+export function serverOrigins(serverUrl) {
+  const { api, identity } = endpoints(serverUrl);
+  return [...new Set([api, identity].map((address) => `${new URL(address).origin}/*`))];
 }
 
 function errorMessage(body) {

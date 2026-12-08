@@ -27,4 +27,4 @@ npm run test:e2e
 npm run test:integration
 ```
 
-For interface changes, look at the result: the popup is a fixed 360 × 480 card in both light and dark appearance, in English and Spanish.
+For interface changes, look at the result: the popup is a fixed 392 × 580 card, and the same app runs fluid in the side panel and in the options window. Check light and dark appearance, English and Spanish; `POPUP_SCREENSHOTS=<dir> npm run test:e2e` writes every view to `<dir>`.

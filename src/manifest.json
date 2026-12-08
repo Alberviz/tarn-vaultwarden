@@ -18,7 +18,7 @@
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
   },
-  "permissions": ["storage", "activeTab", "alarms"],
+  "permissions": ["storage", "activeTab", "alarms", "sidePanel"],
   "host_permissions": ["<all_urls>"],
   "background": {
     "service_worker": "background.js",
@@ -35,6 +35,9 @@
   "options_ui": {
     "page": "options/options.html",
     "open_in_tab": true
+  },
+  "side_panel": {
+    "default_path": "popup/panel.html"
   },
   "commands": {
     "_execute_action": {

@@ -12,11 +12,23 @@ All notable changes to this project are documented here. The format follows [Kee
 - Create and edit logins, cards, identities and secure notes (personal or in organisations) with local encryption, full preservation of unedited fields and automatic token refresh on 401.
 - Password and EFF passphrase generator in the popup, with configurable length, character classes, minimum digit/symbol counts, ambiguous-character exclusion, syntax-coloured output and entropy estimate.
 - Bottom navigation bar in the unlocked popup to switch between Vault, Generator and Settings.
+- Open the vault in Tarn's side panel or in its own window from the popup's top bar; both follow the active tab.
+- Account menu behind the avatar at the top right: email, server, last sync, sync now, test connection, lock now and sign out.
+- Round add button at the bottom right of the vault, replacing the `+` in the top bar.
+- Ask Tarn for permission to reach the server when logging in or testing the connection (both hosts for Bitwarden cloud), so a server needs no CORS header on Tarn releases with Quavon-dev/tarn-browser#210.
+
+### Changed
+
+- Larger popup (392 × 580) with a redesigned vault list, item detail, editor, generator and settings: grouped cards, switches, sliders with their value, a strength meter and type icons.
+- Notices rise out of the bottom bar instead of floating over the content, and the clipboard countdown stays visible on the bar after the notice closes.
+- Settings are one view with Security, Autofill, Shortcuts and About sections, shared with the options page and reachable while the vault is locked.
+- Better contrast for secondary text, links, errors and buttons in both light and dark appearance.
+- Spanish wording: "Caja fuerte" instead of "Baúl", and copy notices that agree with the copied field.
 
 ### Fixed
 
 - Retry safe read and prelogin requests once when a network error interrupts them, so logging in to a new server succeeds on the first try right after allowing it in Tarn.
-- Adapt the settings page to narrow 360 px popups (including a back link to the vault) so controls and long server addresses never overflow horizontally.
+- Long server addresses, emails and Spanish labels no longer overflow the popup or the settings page.
 
 ## [0.1.0] - 2026-12-03
 

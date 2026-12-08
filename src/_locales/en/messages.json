@@ -38,9 +38,6 @@
   "actionHide": {
     "message": "Hide"
   },
-  "actionLock": {
-    "message": "Lock"
-  },
   "actionLogIn": {
     "message": "Log in"
   },
@@ -97,9 +94,6 @@
   },
   "connectionFailed": {
     "message": "The server did not answer as expected."
-  },
-  "connectionOk": {
-    "message": "$1 answered. Everything looks right."
   },
   "disclaimer": {
     "message": "Not affiliated with Bitwarden Inc. or the Vaultwarden project. Bitwarden is a trademark of Bitwarden Inc."
@@ -273,7 +267,7 @@
     "message": "Username"
   },
   "fieldWebsite": {
-    "message": "website"
+    "message": "Website"
   },
   "fieldWebsites": {
     "message": "Websites"
@@ -323,12 +317,6 @@
   "noResultsTitle": {
     "message": "Nothing found"
   },
-  "notConnected": {
-    "message": "Not connected"
-  },
-  "optionsAccount": {
-    "message": "Account"
-  },
   "optionsAutoLock": {
     "message": "Lock after inactivity"
   },
@@ -358,15 +346,6 @@
   },
   "optionsShortcutsHelp": {
     "message": "Tarn binds these when no other shortcut uses them."
-  },
-  "optionsSignOut": {
-    "message": "Sign out of this device"
-  },
-  "optionsSignOutHelp": {
-    "message": "Locks the vault and forgets the server and email. Your vault stays on the server."
-  },
-  "optionsSubtitle": {
-    "message": "Settings"
   },
   "optionsUriMatch": {
     "message": "Default match detection"
@@ -413,9 +392,6 @@
   "showMore": {
     "message": "Show $1 more"
   },
-  "stateLocked": {
-    "message": "Locked"
-  },
   "stateUnlocked": {
     "message": "Unlocked"
   },
@@ -448,12 +424,6 @@
   },
   "toastSaved": {
     "message": "Saved"
-  },
-  "toastSignedOut": {
-    "message": "Signed out"
-  },
-  "toastSynced": {
-    "message": "Vault synced"
   },
   "totpInvalid": {
     "message": "Invalid secret"
@@ -623,15 +593,6 @@
   "strengthVeryStrong": {
     "message": "Very strong"
   },
-  "generatorLabelPassword": {
-    "message": "password"
-  },
-  "generatorLabelPassphrase": {
-    "message": "passphrase"
-  },
-  "optionsOpenFull": {
-    "message": "Open full settings"
-  },
   "actionDecrease": {
     "message": "Decrease"
   },
@@ -670,5 +631,56 @@
   },
   "noFilteredResultsBody": {
     "message": "No items match the active filters."
+  },
+  "actionSidePanel": {
+    "message": "Open in the side panel"
+  },
+  "actionPopOut": {
+    "message": "Open in a window"
+  },
+  "accountLabel": {
+    "message": "Account: $1"
+  },
+  "accountSynced": {
+    "message": "Synced $1"
+  },
+  "actionLockNow": {
+    "message": "Lock now"
+  },
+  "accountSignOutHelp": {
+    "message": "Forget this account on this device"
+  },
+  "stepWorking": {
+    "message": "Working…"
+  },
+  "connectionShortOk": {
+    "message": "Connected"
+  },
+  "errorServerAccess": {
+    "message": "Tarn needs your permission to reach $1."
+  },
+  "errorOpenView": {
+    "message": "This view could not be opened here."
+  },
+  "editorType": {
+    "message": "Item type"
+  },
+  "typeLoginShort": {
+    "message": "Login"
+  },
+  "typeNoteShort": {
+    "message": "Note"
+  },
+  "generatorCharacters": {
+    "message": "Characters"
+  },
+  "optionsAbout": {
+    "message": "About"
+  },
+  "placeholderMonth": {
+    "message": "MM"
+  },
+  "placeholderYear": {
+    "message": "YYYY"
   }
 }

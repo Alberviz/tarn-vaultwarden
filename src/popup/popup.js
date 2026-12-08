@@ -12,22 +12,29 @@ import {
   activeTab,
   argon2idInWorker,
   createClient,
+  ensureServerAccess,
+  extensionVersion,
   isAutoLockDue,
+  LAUNCH_KEY,
   lockNow,
   MESSAGE,
   scheduleAutoLock,
   sendFill,
   sessionStore,
 } from '../lib/runtime.js';
-import { animate, clear, EASE_OUT, h, reducedMotion } from '../ui/dom.js';
+import { animate, clear, EASE_IN_OUT, EASE_OUT, h, reducedMotion } from '../ui/dom.js';
 import { t } from '../ui/i18n.js';
 import { brandMark, icon } from '../ui/icons.js';
 
 const PAGE_SIZE = 120;
-const TROUBLESHOOTING = 'https://github.com/Alberviz/tarn-vaultwarden/blob/main/docs/troubleshooting.md';
-const MONOGRAM = ['#ff453a', '#ff9f0a', '#d9a400', '#30b158', '#2fb5cc', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#8e8e93'];
+const REPOSITORY = 'https://github.com/Alberviz/tarn-vaultwarden';
+const TROUBLESHOOTING = `${REPOSITORY}/blob/main/docs/troubleshooting.md`;
+const MONOGRAM = ['#ff453a', '#ff9f0a', '#d9a400', '#30b158', '#2fb5cc', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f'];
+const SURFACE = document.documentElement.dataset.surface ?? 'popup';
+const WINDOW_PAGE = 'options/options.html';
 
 const app = document.getElementById('app');
+const dockEl = document.getElementById('dock');
 const tabbarEl = document.getElementById('tabbar');
 const toastEl = document.getElementById('toast');
 const store = sessionStore();
@@ -51,6 +58,8 @@ const state = {
   vault: null,
   tab: null,
   activeTabName: 'vault',
+  atRoot: false,
+  openSections: new Set(['security']),
   insecureConfirmed: null,
   query: '',
   filters: { ...EMPTY_FILTERS },
@@ -75,14 +84,15 @@ function resetVaultViewState() {
 }
 
 let ticker = null;
-let toastTimer = null;
 let clipboardTimer = null;
+let clipboardCountdown = null;
 
 function ensureTabbar() {
   if (tabbarEl.childElementCount) return;
   const indicator = h('span', { class: 'tabbar-indicator', 'aria-hidden': 'true' });
   tabbarEl.replaceChildren(
     indicator,
+    h('span', { class: 'dock-timer', 'aria-hidden': 'true', dataset: { running: 'false' } }),
     ...TABS.map((item) =>
       h(
         'button',
@@ -93,64 +103,58 @@ function ensureTabbar() {
           'aria-selected': 'false',
           onclick: () => switchTab(item.id),
         },
-        icon(item.icon, { size: 18 }),
+        icon(item.icon, { size: 19 }),
         h('span', {}, item.label()),
       ),
     ),
   );
   tabbarEl.setAttribute('role', 'tablist');
+  tabbarEl.setAttribute('aria-label', t('extensionName'));
 }
 
 function syncTabbar(tab) {
   if (!tab) {
     tabbarEl.hidden = true;
+    dockEl.dataset.bar = 'hidden';
     return;
   }
   ensureTabbar();
   tabbarEl.hidden = false;
+  dockEl.dataset.bar = 'shown';
   const index = Math.max(
     0,
     TABS.findIndex((item) => item.id === tab),
   );
-  const indicator = tabbarEl.querySelector('.tabbar-indicator');
-  if (indicator) indicator.style.transform = `translateX(${index * 100}%)`;
+  tabbarEl.querySelector('.tabbar-indicator').style.transform = `translateX(${index * 100}%)`;
   for (const btn of tabbarEl.querySelectorAll('button[data-tab]')) {
     btn.setAttribute('aria-selected', String(btn.dataset.tab === tab));
   }
 }
 
 function switchTab(next) {
-  if (!state.vault || next === state.activeTabName) return;
+  if (!state.vault || (next === state.activeTabName && state.atRoot)) return;
   const prevIndex = TABS.findIndex((item) => item.id === state.activeTabName);
   const nextIndex = TABS.findIndex((item) => item.id === next);
-  const from = nextIndex > prevIndex ? 'right' : 'left';
+  const from = nextIndex === prevIndex ? 'left' : nextIndex > prevIndex ? 'right' : 'left';
   state.activeTabName = next;
-  if (next === 'vault') return renderVault({ from });
+  if (next === 'vault') return renderVault({ from, keepScroll: true });
   if (next === 'generator') return renderGenerator({ from });
-  return renderPopupSettings({ from });
+  return renderSettings({ from });
 }
 
-function setView(node, { from = null, tab = null } = {}) {
+function setView(node, { from = null, tab = null, root = false } = {}) {
   clearInterval(ticker);
   ticker = null;
   syncTabbar(tab);
   if (tab) state.activeTabName = tab;
+  state.atRoot = root;
   const previous = app.firstElementChild;
   clear(app).append(node);
-  if (from === 'right') {
+  if (from === 'right' || from === 'left') {
     animate(
       node,
       [
-        { transform: 'translateX(24px)', opacity: 0 },
-        { transform: 'none', opacity: 1 },
-      ],
-      { duration: 240, easing: EASE_OUT },
-    );
-  } else if (from === 'left') {
-    animate(
-      node,
-      [
-        { transform: 'translateX(-24px)', opacity: 0 },
+        { transform: `translateX(${from === 'right' ? 20 : -20}px)`, opacity: 0 },
         { transform: 'none', opacity: 1 },
       ],
       { duration: 240, easing: EASE_OUT },
@@ -159,31 +163,251 @@ function setView(node, { from = null, tab = null } = {}) {
 }
 
 function setLocked(locked) {
+  if (locked) {
+    for (const sheet of document.querySelectorAll('dialog.sheet')) sheet.remove();
+    closeToast();
+    stopDockTimer();
+  }
   if (locked) document.body.dataset.locked = '';
   else delete document.body.dataset.locked;
 }
 
-function monogram(item) {
+function seedOf(text) {
+  return [...text].reduce((sum, c) => (sum * 31 + c.codePointAt(0)) >>> 0, 7);
+}
+
+function swatch(color) {
+  return `background: linear-gradient(160deg, color-mix(in srgb, ${color} 82%, #fff), ${color})`;
+}
+
+function monogram(item, { size = 'md' } = {}) {
   const glyph = {
     [CipherType.Card]: 'card',
     [CipherType.SecureNote]: 'note',
     [CipherType.Identity]: 'identity',
     [CipherType.SshKey]: 'terminal',
   }[item.type];
-  const seed = [...(item.hosts[0] ?? item.name)].reduce((sum, c) => (sum * 31 + c.codePointAt(0)) >>> 0, 7);
-  const color = MONOGRAM[seed % MONOGRAM.length];
+  const color = MONOGRAM[seedOf(item.hosts[0] ?? item.name) % MONOGRAM.length];
   const letter = [...(item.name.trim() || '?')][0].toUpperCase();
   return h(
     'span',
-    { class: 'monogram', style: `background: linear-gradient(160deg, color-mix(in srgb, ${color} 88%, #fff), ${color})` },
-    glyph ? icon(glyph, { size: 17 }) : letter,
+    { class: `monogram monogram-${size}`, style: swatch(color), 'aria-hidden': 'true' },
+    glyph ? icon(glyph, { size: size === 'lg' ? 22 : 17 }) : letter,
   );
+}
+
+function initials(email) {
+  const local = (email ?? '').split('@')[0];
+  const parts = local.split(/[._+-]+/).filter(Boolean);
+  const letters = (parts.length > 1 ? parts.slice(0, 2) : [local]).map((part) => [...part][0] ?? '');
+  return letters.join('').toUpperCase() || '?';
+}
+
+function avatar({ size = 'md' } = {}) {
+  const email = state.settings.email ?? '';
+  const color = MONOGRAM[seedOf(email) % MONOGRAM.length];
+  return h('span', { class: `avatar avatar-${size}`, style: swatch(color), 'aria-hidden': 'true' }, initials(email));
 }
 
 function crystal() {
   const svg = icon('sync', { size: 14, className: 'crystal' });
   svg.innerHTML = '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>';
   return svg;
+}
+
+function iconButton(glyph, label, onclick, { className = '', size = 18 } = {}) {
+  return h(
+    'button',
+    { class: `icon-btn ${className}`.trim(), type: 'button', title: label, 'aria-label': label, onclick },
+    icon(glyph, { size }),
+  );
+}
+
+function topbar(title, { leading = null, trailing = null } = {}) {
+  const actions = [];
+  if (SURFACE === 'popup' && state.vault) {
+    const pair = [];
+    if (typeof chrome.sidePanel?.open === 'function') pair.push(iconButton('panel', t('actionSidePanel'), openSidePanel));
+    pair.push(iconButton('popout', t('actionPopOut'), popOut));
+    actions.push(h('div', { class: 'surface-pair' }, pair));
+  }
+  if (trailing) actions.push(trailing);
+  if (state.vault) actions.push(accountButton());
+  return h(
+    'header',
+    { class: 'topbar' },
+    leading ?? brandMark(22),
+    h('h1', { class: 'topbar-title' }, title),
+    actions.length > 0 && h('div', { class: 'topbar-actions' }, actions),
+  );
+}
+
+function launchCurrentView() {
+  chrome.storage.session.set({ [LAUNCH_KEY]: state.activeTabName });
+}
+
+async function openSidePanel() {
+  launchCurrentView();
+  try {
+    await chrome.sidePanel.open(state.tab?.windowId === undefined ? {} : { windowId: state.tab.windowId });
+    window.close();
+  } catch {
+    toast(t('errorOpenView'), { error: true });
+  }
+}
+
+async function popOut() {
+  launchCurrentView();
+  const url = chrome.runtime.getURL(WINDOW_PAGE);
+  try {
+    await chrome.windows.create({ url, type: 'popup', width: 420, height: 640 });
+  } catch {
+    try {
+      await chrome.tabs.create({ url });
+    } catch {
+      return toast(t('errorOpenView'), { error: true });
+    }
+  }
+  window.close();
+}
+
+function accountButton() {
+  const label = t('accountLabel', [state.settings.email ?? '']);
+  const button = h(
+    'button',
+    { class: 'avatar-btn', type: 'button', title: label, 'aria-label': label, 'aria-haspopup': 'dialog' },
+    avatar(),
+  );
+  button.addEventListener('click', () => openAccount(button));
+  return button;
+}
+
+function syncedLabel() {
+  if (!state.meta?.syncedAt) return '';
+  const seconds = Math.round((state.meta.syncedAt - Date.now()) / 1000);
+  const format = new Intl.RelativeTimeFormat(chrome.i18n.getUILanguage(), { numeric: 'auto' });
+  const [value, unit] =
+    Math.abs(seconds) < 60
+      ? [0, 'second']
+      : Math.abs(seconds) < 3600
+        ? [Math.round(seconds / 60), 'minute']
+        : [Math.round(seconds / 3600), 'hour'];
+  return t('accountSynced', [format.format(value, unit)]);
+}
+
+function openAccount(trigger) {
+  const host = displayHost(state.settings.serverUrl) ?? state.settings.serverUrl;
+  const meta = (text, kind = '') => h('span', { class: `sheet-meta ${kind}`.trim() }, text);
+  const syncMeta = meta(syncedLabel());
+  const connectionMeta = meta(host);
+  const row = (glyph, label, detail, onclick, kind = '') =>
+    h(
+      'button',
+      { class: `sheet-row ${kind}`.trim(), type: 'button', onclick },
+      icon(glyph, { size: 18, className: 'sheet-glyph' }),
+      h('span', { class: 'sheet-text' }, h('span', { class: 'sheet-label' }, label), detail),
+    );
+  const busy = async (button, detail, work) => {
+    if (button.getAttribute('aria-busy') === 'true') return;
+    button.setAttribute('aria-busy', 'true');
+    detail.className = 'sheet-meta';
+    detail.replaceChildren(crystal(), h('span', {}, t('stepWorking')));
+    try {
+      await work();
+    } finally {
+      button.removeAttribute('aria-busy');
+    }
+  };
+  const syncRow = row('sync', t('actionSync'), syncMeta, () =>
+    busy(syncRow, syncMeta, async () => {
+      const outcome = await syncVault();
+      if (outcome === 'locked') return close({ restoreFocus: false });
+      syncMeta.replaceChildren(outcome === 'ok' ? syncedLabel() : outcome);
+      syncMeta.classList.toggle('bad', outcome !== 'ok');
+    }),
+  );
+  const connectionRow = row('pulse', t('actionTestConnection'), connectionMeta, () =>
+    busy(connectionRow, connectionMeta, async () => {
+      const failure = await checkConnection();
+      connectionMeta.replaceChildren(failure ?? t('connectionShortOk'));
+      connectionMeta.classList.add(failure ? 'bad' : 'good');
+    }),
+  );
+  const card = h(
+    'div',
+    { class: 'sheet-card' },
+    h(
+      'header',
+      { class: 'sheet-head' },
+      h('span', { class: 'sheet-avatar' }, avatar({ size: 'lg' }), h('span', { class: 'presence', 'aria-hidden': 'true' })),
+      h(
+        'div',
+        { class: 'sheet-id' },
+        h('b', { id: 'account-email' }, state.settings.email),
+        h('span', {}, h('span', { class: 'presence-text' }, t('stateUnlocked')), ` · ${host}`),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'sheet-group' },
+      syncRow,
+      connectionRow,
+      row('lock', t('actionLockNow'), null, async () => {
+        await close({ restoreFocus: false });
+        lock();
+      }),
+    ),
+    h(
+      'div',
+      { class: 'sheet-group' },
+      row(
+        'logout',
+        t('actionSignOut'),
+        meta(t('accountSignOutHelp')),
+        async () => {
+          await close({ restoreFocus: false });
+          signOut();
+        },
+        'danger',
+      ),
+    ),
+  );
+  const dialog = h('dialog', { class: 'sheet', 'aria-labelledby': 'account-email' }, card);
+  const anchor = trigger.getBoundingClientRect();
+  dialog.style.cssText = `top: ${Math.round(anchor.bottom + 6)}px; right: ${Math.max(8, Math.round(innerWidth - anchor.right))}px`;
+  let closing = null;
+  const close = ({ restoreFocus = true } = {}) => {
+    closing ??= animate(
+      card,
+      [
+        { opacity: 1, transform: 'none' },
+        { opacity: 0, transform: 'translateY(-4px) scale(0.97)' },
+      ],
+      { duration: 140, easing: EASE_OUT },
+    ).then(() => {
+      dialog.close();
+      dialog.remove();
+      if (restoreFocus && trigger.isConnected) trigger.focus();
+    });
+    return closing;
+  };
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    close();
+  });
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) close();
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+  animate(
+    card,
+    [
+      { opacity: 0, transform: 'translateY(-6px) scale(0.96)' },
+      { opacity: 1, transform: 'none' },
+    ],
+    { duration: 200, easing: EASE_OUT },
+  );
 }
 
 function message(text, { kind = 'error', link = null } = {}) {
@@ -201,6 +425,11 @@ function describeError(error) {
       case 'network':
         return {
           text: t('errorNetwork', [displayHost(state.settings.serverUrl) ?? '']),
+          link: { href: TROUBLESHOOTING, label: t('errorNetworkLink') },
+        };
+      case 'server-access':
+        return {
+          text: t('errorServerAccess', [displayHost(state.settings.serverUrl) ?? '']),
           link: { href: TROUBLESHOOTING, label: t('errorNetworkLink') },
         };
       case 'credentials':
@@ -239,11 +468,13 @@ function passwordInput({ id, placeholder, autocomplete = 'current-password' }) {
   return { input, wrap: h('div', { class: 'password-wrap' }, input, toggle) };
 }
 
-function gate({ title, sub, body, foot }) {
+function gate({ title, sub, body, foot, settings = false }) {
   const mark = h('div', { class: 'gate-mark' }, brandMark(56));
   const view = h(
     'section',
     { class: 'view gate' },
+    settings &&
+      iconButton('settings', t('actionSettings'), () => renderSettings({ from: 'right', locked: true }), { className: 'gate-corner' }),
     h('header', { class: 'gate-head' }, mark, h('h1', {}, title), sub && h('p', { class: 'gate-sub' }, sub)),
     body,
     foot && h('footer', { class: 'gate-foot' }, foot),
@@ -320,7 +551,7 @@ function renderConnect() {
     button,
     status,
   );
-  const { view, mark } = gate({ title: t('connectTitle'), sub: t('connectSubtitle'), body: form });
+  const { view, mark } = gate({ title: t('connectTitle'), sub: t('connectSubtitle'), body: form, settings: true });
   const busy = busyForm(form, mark, button, status);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -357,12 +588,8 @@ function renderUnlock(notice = null) {
     title: t('unlockTitle'),
     sub: h('span', {}, h('strong', {}, state.settings.email), ` · ${host}`),
     body: form,
-    foot: h(
-      'button',
-      { class: 'btn btn-link', type: 'button', onclick: switchAccount },
-      icon('logout', { size: 15 }),
-      t('actionSwitchAccount'),
-    ),
+    settings: true,
+    foot: h('button', { class: 'btn btn-link', type: 'button', onclick: signOut }, icon('logout', { size: 15 }), t('actionSwitchAccount')),
   });
   const busy = busyForm(form, mark, button, status);
   form.addEventListener('submit', async (event) => {
@@ -374,10 +601,13 @@ function renderUnlock(notice = null) {
   password.focus();
 }
 
-async function switchAccount() {
+async function signOut() {
   await lockNow(store);
   await forgetAccount();
   state.settings = await loadSettings();
+  state.vault = null;
+  state.meta = null;
+  state.reprompted.clear();
   resetVaultViewState();
   renderConnect();
 }
@@ -391,6 +621,7 @@ async function unlock(passwordInputEl, busy, twoFactor = undefined) {
       : (twoFactor ?? null);
   busy.start(t('stepDeriving'));
   try {
+    await ensureServerAccess(state.settings.serverUrl);
     const session = await logIn(client, { email: state.settings.email, password, twoFactor: remembered, argon2id: argon2idInWorker });
     passwordInputEl.value = '';
     await finishLogin(client, session, busy);
@@ -457,7 +688,9 @@ async function thaw() {
     );
   }
   setLocked(false);
-  await renderVault({ entrance: true });
+  if (state.activeTabName === 'settings') renderSettings();
+  else if (state.activeTabName === 'generator') renderGenerator();
+  else await renderVault({ entrance: true });
   setTimeout(() => document.body.classList.remove('thawing'), 800);
 }
 
@@ -690,6 +923,7 @@ function askMasterPassword(item) {
     const status = h('div', { class: 'status' });
     const form = h('form', { class: 'gate-form', novalidate: true }, wrap, button, status);
     const back = app.firstElementChild;
+    const restore = { tab: tabbarEl.hidden ? null : state.activeTabName, root: state.atRoot };
     const { view, mark } = gate({
       title: t('repromptTitle'),
       sub: t('repromptSubtitle', [item.name]),
@@ -700,7 +934,7 @@ function askMasterPassword(item) {
           class: 'btn btn-link',
           type: 'button',
           onclick: () => {
-            setView(back);
+            setView(back, restore);
             resolve(false);
           },
         },
@@ -714,7 +948,7 @@ function askMasterPassword(item) {
       const ok = await verifyMasterPassword(state.meta, input.value, { argon2id: argon2idInWorker });
       input.value = '';
       if (!ok) return busy.fail(new CryptoError('', 'wrong-password'), input);
-      setView(back);
+      setView(back, restore);
       resolve(true);
     });
     setView(view);
@@ -761,16 +995,11 @@ function sanitizeFilters() {
   }
 }
 
-async function renderVault({ entrance = false, keepScroll = false, from = null } = {}) {
+async function renderVault({ entrance = false, keepScroll = false, from = null, quiet = false } = {}) {
   sanitizeFilters();
   const previousList = app.querySelector('.list');
   const scroll = keepScroll && previousList ? previousList.scrollTop : 0;
   const host = state.tab?.url ? displayHost(state.tab.url) : null;
-  const syncButton = h(
-    'button',
-    { class: 'icon-btn', type: 'button', title: t('actionSync'), 'aria-label': t('actionSync'), onclick: () => resync(syncButton) },
-    icon('sync', { size: 17 }),
-  );
   const search = h('input', {
     class: 'input',
     type: 'search',
@@ -782,7 +1011,7 @@ async function renderVault({ entrance = false, keepScroll = false, from = null }
   const filterBtn = h(
     'button',
     {
-      class: 'icon-btn filter-btn',
+      class: 'filter-btn',
       type: 'button',
       title: t('actionFilter'),
       'aria-label': t('actionFilter'),
@@ -795,31 +1024,15 @@ async function renderVault({ entrance = false, keepScroll = false, from = null }
   );
   const filterPanel = h('div', { class: 'filter-panel', hidden: !state.filtersOpen });
   const list = h('div', { class: 'list', role: 'listbox', 'aria-label': t('vaultTitle') });
+  const fab = h(
+    'button',
+    { class: 'fab', type: 'button', title: t('actionAdd'), 'aria-label': t('actionAdd'), onclick: () => renderEditor() },
+    icon('plus', { size: 22 }),
+  );
   const view = h(
     'section',
     { class: 'view vault' },
-    h(
-      'header',
-      { class: 'topbar' },
-      brandMark(24),
-      h(
-        'div',
-        { class: 'site-chip' },
-        h('b', {}, t('vaultTitle')),
-        h('span', {}, `${state.settings.email} · ${displayHost(state.settings.serverUrl)}`),
-      ),
-      h(
-        'button',
-        { class: 'icon-btn', type: 'button', title: t('actionAdd'), 'aria-label': t('actionAdd'), onclick: () => renderEditor() },
-        icon('plus', { size: 17 }),
-      ),
-      syncButton,
-      h(
-        'button',
-        { class: 'icon-btn', type: 'button', title: t('actionLock'), 'aria-label': t('actionLock'), onclick: lock },
-        icon('lock', { size: 17 }),
-      ),
-    ),
+    topbar(t('vaultTitle')),
     h(
       'div',
       { class: 'search-row' },
@@ -828,6 +1041,7 @@ async function renderVault({ entrance = false, keepScroll = false, from = null }
     ),
     filterPanel,
     list,
+    fab,
   );
 
   const syncFilterIndicator = () => {
@@ -1114,9 +1328,13 @@ async function renderVault({ entrance = false, keepScroll = false, from = null }
 
   renderFilterControls();
   fillList();
-  setView(view, { from: from ?? (keepScroll ? 'left' : null), tab: 'vault' });
+  if (quiet) {
+    syncTabbar('vault');
+    clear(app).append(view);
+    state.atRoot = true;
+  } else setView(view, { from: from ?? (keepScroll ? 'left' : null), tab: 'vault', root: true });
   list.scrollTop = scroll;
-  search.focus();
+  if (!quiet) search.focus();
   if (entrance) {
     [...list.children].slice(0, 9).forEach((el, i) =>
       animate(
@@ -1140,22 +1358,40 @@ function moveSelection(list, delta, search) {
   rows[Math.min(next, rows.length - 1)].focus();
 }
 
-async function resync(button) {
-  if (button.classList.contains('spinning')) return;
-  button.classList.add('spinning');
+async function syncVault() {
   try {
     const client = createClient(state.settings);
     const sync = await withAuth(client, store, (token) => client.sync(token));
     await store.save({ ...state.meta, userKeyBytes: fromBase64(state.meta.userKey), sync });
     state.meta = await store.meta();
     state.vault = await openVault(state.meta, sync);
-    await renderVault({ keepScroll: true });
-    toast(t('toastSynced'));
+    rerenderRoot();
+    return 'ok';
   } catch (error) {
-    if (error instanceof ApiError && error.code === 'unauthorized') return lock(t('sessionExpired'));
-    toast(describeError(error).text, { error: true });
-  } finally {
-    button.classList.remove('spinning');
+    if (error instanceof ApiError && error.code === 'unauthorized') {
+      lock(t('sessionExpired'));
+      return 'locked';
+    }
+    return describeError(error).text;
+  }
+}
+
+function rerenderRoot() {
+  if (!state.atRoot) return;
+  if (state.activeTabName === 'vault') renderVault({ keepScroll: true, quiet: true });
+  else if (state.activeTabName === 'settings') renderSettings({ quiet: true });
+}
+
+async function checkConnection() {
+  const host = displayHost(state.settings.serverUrl);
+  try {
+    await ensureServerAccess(state.settings.serverUrl);
+    if (!(await createClient(state.settings).alive())) return t('connectionFailed');
+    return null;
+  } catch (error) {
+    if (error.code === 'network') return t('errorNetwork', [host]);
+    if (error.code === 'server-access') return t('errorServerAccess', [host]);
+    return t('connectionFailed');
   }
 }
 
@@ -1166,6 +1402,10 @@ async function lock(notice = null) {
   state.reprompted.clear();
   resetVaultViewState();
   renderUnlock(typeof notice === 'string' ? notice : null);
+}
+
+function tokens(text) {
+  return [...text].map((ch) => h('span', { class: `tok-${classifyChar(ch)}` }, ch));
 }
 
 function prop(label, value, { secret = false, multiline = false, copyLabel = label, item = null, field = null } = {}) {
@@ -1187,7 +1427,8 @@ function prop(label, value, { secret = false, multiline = false, copyLabel = lab
     toggle.addEventListener('click', async () => {
       if (!shown && item && !(await allowSecret(item, field))) return;
       shown = !shown;
-      valueEl.textContent = shown ? value : '••••••••••';
+      if (shown && field === 'password') valueEl.replaceChildren(...tokens(value));
+      else valueEl.textContent = shown ? value : '••••••••••';
       valueEl.classList.toggle('masked', !shown);
       toggle.replaceChildren(icon(shown ? 'eyeOff' : 'eye', { size: 16 }));
     });
@@ -1272,21 +1513,28 @@ async function renderDetail(id) {
   const detail = await state.vault.detail(id);
   const matches = sortedMatches().some((m) => m.id === id);
   const body = h('div', { class: 'detail-body' });
-  const back = h(
-    'button',
-    {
-      class: 'icon-btn',
-      type: 'button',
-      title: t('actionBack'),
-      'aria-label': t('actionBack'),
-      onclick: () => renderVault({ keepScroll: true }),
-    },
-    icon('back', { size: 18 }),
-  );
+  const back = iconButton('back', t('actionBack'), () => renderVault({ keepScroll: true }));
   const canEdit = item.edit && item.type !== CipherType.SshKey;
   const canFill =
     Boolean(state.tab?.url && /^https?:/i.test(state.tab.url)) &&
     ((matches && item.type === CipherType.Login) || item.type === CipherType.Card || item.type === CipherType.Identity);
+  const facts = [
+    item.folder && h('span', { class: 'fact' }, icon('folder', { size: 13 }), item.folder),
+    item.organization && h('span', { class: 'fact' }, icon('org', { size: 13 }), item.organization),
+  ].filter(Boolean);
+  body.append(
+    h(
+      'div',
+      { class: 'detail-hero' },
+      monogram(item, { size: 'lg' }),
+      h(
+        'div',
+        { class: 'hero-text' },
+        h('h2', { class: 'hero-name' }, item.name || t('untitled'), item.favorite && icon('star', { size: 14, className: 'item-star' })),
+        h('div', { class: 'hero-facts' }, h('span', { class: 'fact' }, typeLabel(item.type)), facts),
+      ),
+    ),
+  );
   const view = h(
     'section',
     { class: 'view detail' },
@@ -1294,14 +1542,9 @@ async function renderDetail(id) {
       'header',
       { class: 'detail-head' },
       back,
-      h('div', { class: 'detail-title' }, monogram(item), h('b', {}, item.name || t('untitled'))),
-      canEdit &&
-        h(
-          'button',
-          { class: 'icon-btn', type: 'button', title: t('actionEdit'), 'aria-label': t('actionEdit'), onclick: () => openEditor(item) },
-          icon('edit', { size: 17 }),
-        ),
-      canFill && h('button', { class: 'fill-btn', type: 'button', onclick: () => fill(item) }, t('actionFill')),
+      h('div', { class: 'detail-spacer' }),
+      canEdit && iconButton('edit', t('actionEdit'), () => openEditor(item)),
+      canFill && h('button', { class: 'fill-btn', type: 'button', onclick: () => fill(item) }, icon('fill', { size: 15 }), t('actionFill')),
     ),
     body,
   );
@@ -1428,12 +1671,7 @@ async function renderDetail(id) {
       ),
     );
   }
-  const meta = [
-    item.folder && h('span', {}, icon('folder', { size: 13 }), ' ', item.folder),
-    item.organization && h('span', {}, icon('shield', { size: 13 }), ' ', item.organization),
-  ].filter(Boolean);
-  if (meta.length) body.append(h('div', { class: 'status' }, meta));
-  setView(view, { from: 'right' });
+  setView(view, { from: 'right', tab: 'vault' });
   back.focus();
   view.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' || (e.key === 'ArrowLeft' && e.altKey)) {
@@ -1444,19 +1682,52 @@ async function renderDetail(id) {
 }
 
 const EDITOR_TYPES = Object.freeze([
-  { type: CipherType.Login, label: 'typeLogin' },
-  { type: CipherType.Card, label: 'typeCard' },
-  { type: CipherType.Identity, label: 'typeIdentity' },
-  { type: CipherType.SecureNote, label: 'typeNote' },
+  { type: CipherType.Login, icon: 'key', label: () => t('typeLoginShort') },
+  { type: CipherType.Card, icon: 'card', label: () => t('typeCard') },
+  { type: CipherType.Identity, icon: 'identity', label: () => t('typeIdentity') },
+  { type: CipherType.SecureNote, icon: 'note', label: () => t('typeNoteShort') },
 ]);
 
-function editorField(label, control) {
-  return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), control);
+function formCard(title, ...rows) {
+  const content = rows.flat().filter(Boolean);
+  if (!content.length) return null;
+  return h('section', { class: 'form-group' }, title && h('h3', { class: 'form-title' }, title), h('div', { class: 'form-card' }, content));
+}
+
+function formRow(label, control) {
+  return h('label', { class: 'form-row' }, h('span', { class: 'form-caption' }, label), control);
+}
+
+function formPair(first, second) {
+  return h('div', { class: 'form-pair' }, first, second);
+}
+
+function formInline(label, control, help = null) {
+  const tag = control.matches('input, select, textarea') ? 'label' : 'div';
+  return h(
+    tag,
+    { class: 'form-row inline' },
+    h(
+      'span',
+      { class: 'form-inline-text' },
+      h('span', { class: 'form-inline-label' }, label),
+      help && h('span', { class: 'form-help' }, help),
+    ),
+    control,
+  );
+}
+
+function switchInput(checked) {
+  return h('input', { class: 'switch', type: 'checkbox', role: 'switch', checked: Boolean(checked) });
+}
+
+function selectInput(options, { label = null, className = '' } = {}) {
+  return h('select', { class: `select ${className}`.trim(), 'aria-label': label }, options);
 }
 
 function editorInput({ value = '', type = 'text', placeholder = '', autocomplete = 'off', mono = false } = {}) {
   return h('input', {
-    class: `input ${mono ? 'mono' : ''}`.trim(),
+    class: `form-input ${mono ? 'mono' : ''}`.trim(),
     type,
     value: value ?? '',
     placeholder,
@@ -1467,27 +1738,16 @@ function editorInput({ value = '', type = 'text', placeholder = '', autocomplete
 
 function editorSecretInput({ value = '', autocomplete = 'off', onGenerate = null } = {}) {
   const input = editorInput({ value, type: 'password', autocomplete, mono: true });
-  const toggle = h(
-    'button',
-    { type: 'button', class: 'icon-btn', title: t('actionShow'), 'aria-label': t('actionShow') },
-    icon('eye', { size: 16 }),
-  );
-  toggle.addEventListener('click', () => {
+  const toggle = iconButton('eye', t('actionShow'), () => {
     const show = input.type === 'password';
     input.type = show ? 'text' : 'password';
-    toggle.replaceChildren(icon(show ? 'eyeOff' : 'eye', { size: 16 }));
+    toggle.replaceChildren(icon(show ? 'eyeOff' : 'eye', { size: 17 }));
     toggle.title = t(show ? 'actionHide' : 'actionShow');
+    toggle.setAttribute('aria-label', toggle.title);
     input.focus();
   });
-  const genButton = onGenerate
-    ? h(
-        'button',
-        { type: 'button', class: 'icon-btn', title: t('tabGenerator'), 'aria-label': t('tabGenerator'), onclick: onGenerate },
-        icon('dice', { size: 16 }),
-      )
-    : null;
-  const actions = genButton ? h('div', { class: 'password-actions' }, genButton, toggle) : toggle;
-  return { input, wrap: h('div', { class: `password-wrap ${genButton ? 'has-actions' : ''}`.trim() }, input, actions) };
+  const actions = [onGenerate && iconButton('dice', t('tabGenerator'), onGenerate), toggle];
+  return { input, wrap: h('div', { class: 'secret-field' }, input, h('div', { class: 'secret-actions' }, actions)) };
 }
 
 async function openEditor(item) {
@@ -1540,37 +1800,23 @@ function renderEditor({ existing = null, initial = null, from = 'right' } = {}) 
 
   let activeType = draft.type;
   const status = h('div', { class: 'status', 'aria-live': 'polite' });
-  const saveButton = h('button', { class: 'fill-btn', type: 'submit', form: 'editor-form' }, t('actionSave'));
-  const backButton = h(
-    'button',
-    {
-      class: 'icon-btn',
-      type: 'button',
-      title: t('actionBack'),
-      'aria-label': t('actionBack'),
-      onclick: () => (isEdit ? renderDetail(initial.id) : renderVault({ keepScroll: true })),
-    },
-    icon('back', { size: 18 }),
-  );
+  const saveButton = h('button', { class: 'fill-btn', type: 'submit', form: 'editor-form' }, icon('check', { size: 15 }), t('actionSave'));
+  const backButton = iconButton('back', t('actionBack'), () => (isEdit ? renderDetail(initial.id) : renderVault({ keepScroll: true })));
 
   const nameInput = editorInput({ value: draft.name });
-  const folderSelect = h(
-    'select',
-    { class: 'input' },
+  const folderSelect = selectInput([
     h('option', { value: '' }, t('editorNoFolder')),
     ...state.vault.folders().map((f) => h('option', { value: f.id, selected: f.id === draft.folderId }, f.name)),
-  );
+  ]);
 
   const writableOrgs = isEdit ? [] : state.vault.organizations().filter((org) => state.vault.collections(org.id).some((c) => !c.readOnly));
   const orgSelect = writableOrgs.length
-    ? h(
-        'select',
-        { class: 'input' },
+    ? selectInput([
         h('option', { value: '' }, t('editorPersonal')),
         ...writableOrgs.map((o) => h('option', { value: o.id, selected: o.id === draft.organizationId }, o.name)),
-      )
+      ])
     : null;
-  const collectionsWrap = h('div', { class: 'field', hidden: true });
+  const collectionsWrap = h('div', { class: 'collection-list', hidden: true });
   const selectedCollections = new Set();
 
   const renderCollections = (preset = null) => {
@@ -1592,7 +1838,7 @@ function renderEditor({ existing = null, initial = null, from = 'right' } = {}) 
       { class: 'collection-list' },
       ...cols.map((col, idx) => {
         const checked = presetSet ? presetSet.has(col.id) : idx === 0;
-        const cb = h('input', { type: 'checkbox', value: col.id, checked });
+        const cb = h('input', { class: 'check-input', type: 'checkbox', value: col.id, checked });
         if (checked) selectedCollections.add(col.id);
         cb.addEventListener('change', () => {
           if (cb.checked) selectedCollections.add(col.id);
@@ -1601,15 +1847,15 @@ function renderEditor({ existing = null, initial = null, from = 'right' } = {}) 
         return h('label', { class: 'collection-item' }, cb, h('span', {}, col.name));
       }),
     );
-    collectionsWrap.append(h('span', { class: 'field-label' }, t('fieldCollections')), listEl);
+    collectionsWrap.append(h('span', { class: 'form-caption' }, t('fieldCollections')), listEl);
     collectionsWrap.hidden = false;
   };
   orgSelect?.addEventListener('change', () => renderCollections());
   if (orgSelect?.value) renderCollections(draft.collectionIds);
 
-  const favInput = h('input', { type: 'checkbox', role: 'switch', checked: Boolean(draft.favorite) });
-  const repromptInput = h('input', { type: 'checkbox', role: 'switch', checked: Boolean(draft.reprompt) });
-  const notesInput = h('textarea', { class: 'input', rows: '3' }, draft.notes ?? '');
+  const favInput = switchInput(draft.favorite);
+  const repromptInput = switchInput(draft.reprompt);
+  const notesInput = h('textarea', { class: 'form-input', rows: '3' }, draft.notes ?? '');
 
   const snapshotDraft = () => ({
     ...draft,
@@ -1656,8 +1902,8 @@ function renderEditor({ existing = null, initial = null, from = 'right' } = {}) 
     cardholderName: editorInput({ value: draft.card?.cardholderName ?? '' }),
     brand: editorInput({ value: draft.card?.brand ?? '' }),
     number: editorInput({ value: draft.card?.number ?? '', mono: true }),
-    expMonth: editorInput({ value: draft.card?.expMonth ?? '', placeholder: 'MM', mono: true }),
-    expYear: editorInput({ value: draft.card?.expYear ?? '', placeholder: 'YYYY', mono: true }),
+    expMonth: editorInput({ value: draft.card?.expMonth ?? '', placeholder: t('placeholderMonth'), mono: true }),
+    expYear: editorInput({ value: draft.card?.expYear ?? '', placeholder: t('placeholderYear'), mono: true }),
     code: editorSecretInput({ value: draft.card?.code ?? '' }),
   };
 
@@ -1683,23 +1929,14 @@ function renderEditor({ existing = null, initial = null, from = 'right' } = {}) 
     clear(container);
     loginControls.uris.forEach((entry, index) => {
       const input = editorInput({ value: entry.uri, type: 'url', placeholder: 'https://example.com' });
+      input.setAttribute('aria-label', t('fieldWebsite'));
       input.addEventListener('input', () => (entry.uri = input.value));
-      const remove = h(
-        'button',
-        {
-          type: 'button',
-          class: 'icon-btn',
-          title: t('actionRemove'),
-          'aria-label': t('actionRemove'),
-          onclick: () => {
-            loginControls.uris.splice(index, 1);
-            if (!loginControls.uris.length) loginControls.uris.push({ uri: '', match: null });
-            renderUriRows(container);
-          },
-        },
-        icon('trash', { size: 15 }),
-      );
-      container.append(h('div', { class: 'uri-row' }, input, remove));
+      const remove = iconButton('trash', t('actionRemove'), () => {
+        loginControls.uris.splice(index, 1);
+        if (!loginControls.uris.length) loginControls.uris.push({ uri: '', match: null });
+        renderUriRows(container);
+      });
+      container.append(h('div', { class: 'uri-row' }, icon('globe', { size: 16, className: 'uri-glyph' }), input, remove));
     });
   };
 
@@ -1712,59 +1949,51 @@ function renderEditor({ existing = null, initial = null, from = 'right' } = {}) 
         'button',
         {
           type: 'button',
-          class: 'btn btn-quiet add-uri-btn',
+          class: 'add-row',
           onclick: () => {
             loginControls.uris.push({ uri: '', match: null });
             renderUriRows(uriList);
             uriList.lastElementChild?.querySelector('input')?.focus();
           },
         },
-        icon('plus', { size: 14 }),
+        icon('plus', { size: 15 }),
         t('actionAddWebsite'),
       );
       dynamicSection.append(
-        editorField(t('fieldUsername'), loginControls.username),
-        loginControls.password && editorField(t('fieldPassword'), loginControls.password.wrap),
-        loginControls.totp && editorField(t('fieldTotp'), loginControls.totp),
-        h('div', { class: 'field' }, h('span', { class: 'field-label' }, t('fieldWebsites')), uriList, addUri),
+        formCard(
+          null,
+          formRow(t('fieldUsername'), loginControls.username),
+          loginControls.password && formRow(t('fieldPassword'), loginControls.password.wrap),
+          loginControls.totp && formRow(t('fieldTotp'), loginControls.totp),
+        ),
+        formCard(t('fieldWebsites'), uriList, addUri),
       );
     } else if (activeType === CipherType.Card) {
       dynamicSection.append(
-        editorField(t('fieldCardholder'), cardControls.cardholderName),
-        editorField(t('fieldBrand'), cardControls.brand),
-        editorField(t('fieldCardNumber'), cardControls.number),
-        h(
-          'div',
-          { class: 'field-row' },
-          editorField(t('fieldExpMonth'), cardControls.expMonth),
-          editorField(t('fieldExpYear'), cardControls.expYear),
+        formCard(
+          null,
+          formRow(t('fieldCardholder'), cardControls.cardholderName),
+          formRow(t('fieldCardNumber'), cardControls.number),
+          formPair(formRow(t('fieldBrand'), cardControls.brand), formRow(t('fieldSecurityCode'), cardControls.code.wrap)),
+          formPair(formRow(t('fieldExpMonth'), cardControls.expMonth), formRow(t('fieldExpYear'), cardControls.expYear)),
         ),
-        editorField(t('fieldSecurityCode'), cardControls.code.wrap),
       );
     } else if (activeType === CipherType.Identity) {
       dynamicSection.append(
-        h(
-          'div',
-          { class: 'field-row' },
-          editorField(t('fieldTitle'), idControls.title),
-          editorField(t('fieldFirstName'), idControls.firstName),
+        formCard(
+          null,
+          formPair(formRow(t('fieldTitle'), idControls.title), formRow(t('fieldFirstName'), idControls.firstName)),
+          formRow(t('fieldLastName'), idControls.lastName),
+          formRow(t('fieldEmail'), idControls.email),
+          formRow(t('fieldPhone'), idControls.phone),
+          formPair(formRow(t('fieldCompany'), idControls.company), formRow(t('fieldUsername'), idControls.username)),
         ),
-        editorField(t('fieldLastName'), idControls.lastName),
-        h('div', { class: 'field-row' }, editorField(t('fieldEmail'), idControls.email), editorField(t('fieldPhone'), idControls.phone)),
-        h(
-          'div',
-          { class: 'field-row' },
-          editorField(t('fieldCompany'), idControls.company),
-          editorField(t('fieldUsername'), idControls.username),
-        ),
-        editorField(t('fieldAddress1'), idControls.address1),
-        editorField(t('fieldAddress2'), idControls.address2),
-        h('div', { class: 'field-row' }, editorField(t('fieldCity'), idControls.city), editorField(t('fieldState'), idControls.state)),
-        h(
-          'div',
-          { class: 'field-row' },
-          editorField(t('fieldPostalCode'), idControls.postalCode),
-          editorField(t('fieldCountry'), idControls.country),
+        formCard(
+          t('fieldAddress'),
+          formRow(t('fieldAddress1'), idControls.address1),
+          formRow(t('fieldAddress2'), idControls.address2),
+          formPair(formRow(t('fieldCity'), idControls.city), formRow(t('fieldState'), idControls.state)),
+          formPair(formRow(t('fieldPostalCode'), idControls.postalCode), formRow(t('fieldCountry'), idControls.country)),
         ),
       );
     }
@@ -1772,9 +2001,14 @@ function renderEditor({ existing = null, initial = null, from = 'right' } = {}) 
 
   let typeBar = null;
   if (!isEdit) {
-    const thumb = h('span', { class: 'segmented-thumb', 'aria-hidden': 'true' });
+    const thumb = h('span', { class: 'type-thumb', 'aria-hidden': 'true' });
     const buttons = EDITOR_TYPES.map((entry, idx) => {
-      const btn = h('button', { type: 'button', 'aria-pressed': String(entry.type === activeType) }, t(entry.label));
+      const btn = h(
+        'button',
+        { type: 'button', 'aria-pressed': String(entry.type === activeType) },
+        icon(entry.icon, { size: 18 }),
+        h('span', {}, entry.label()),
+      );
       btn.addEventListener('click', () => {
         if (activeType === entry.type) return;
         activeType = entry.type;
@@ -1797,7 +2031,7 @@ function renderEditor({ existing = null, initial = null, from = 'right' } = {}) 
       EDITOR_TYPES.findIndex((e) => e.type === activeType),
     );
     thumb.style.transform = `translateX(${activeIdx * 100}%)`;
-    typeBar = h('div', { class: 'segmented', role: 'group' }, thumb, ...buttons);
+    typeBar = h('div', { class: 'type-picker', role: 'group', 'aria-label': t('editorType') }, thumb, ...buttons);
   }
 
   renderTypeFields();
@@ -1807,14 +2041,17 @@ function renderEditor({ existing = null, initial = null, from = 'right' } = {}) 
     { id: 'editor-form', class: 'editor-form', novalidate: true },
     status,
     typeBar,
-    editorField(t('fieldName'), nameInput),
+    formCard(null, formRow(t('fieldName'), nameInput)),
     dynamicSection,
-    editorField(t('fieldNotes'), notesInput),
-    editorField(t('fieldFolder'), folderSelect),
-    orgSelect && editorField(t('fieldOrganization'), orgSelect),
-    collectionsWrap,
-    h('label', { class: 'editor-toggle' }, h('span', {}, t('fieldFavorite')), favInput),
-    h('label', { class: 'editor-toggle' }, h('span', {}, t('fieldReprompt')), repromptInput),
+    formCard(null, formRow(t('fieldNotes'), notesInput)),
+    formCard(
+      null,
+      formInline(t('fieldFolder'), folderSelect),
+      orgSelect && formInline(t('fieldOrganization'), orgSelect),
+      collectionsWrap,
+      formInline(t('fieldFavorite'), favInput),
+      formInline(t('fieldReprompt'), repromptInput),
+    ),
   );
 
   form.addEventListener('submit', async (event) => {
@@ -1899,18 +2136,18 @@ function renderEditor({ existing = null, initial = null, from = 'right' } = {}) 
 
   const view = h(
     'section',
-    { class: 'view detail' },
+    { class: 'view detail editor' },
     h(
       'header',
       { class: 'detail-head' },
       backButton,
-      h('div', { class: 'detail-title' }, h('b', {}, isEdit ? t('editorEditTitle') : t('editorNewTitle'))),
+      h('h1', { class: 'detail-title' }, isEdit ? t('editorEditTitle') : t('editorNewTitle')),
       saveButton,
     ),
     h('div', { class: 'detail-body' }, form),
   );
 
-  setView(view, { from, tab: null });
+  setView(view, { from, tab: 'vault' });
   nameInput.focus();
 }
 
@@ -1953,7 +2190,7 @@ async function fill(item) {
     await copy((await totp(totpSecret)).code, t('fieldTotp'));
   }
   toast(t('toastFilled'));
-  setTimeout(() => window.close(), 450);
+  if (SURFACE === 'popup') setTimeout(() => window.close(), 450);
 }
 
 async function writeClipboard(text) {
@@ -1992,7 +2229,7 @@ function separatorLabel(sep) {
 }
 
 function stepperControl({ value, min, max, onChange }) {
-  const num = h('span', {}, String(value));
+  const num = h('output', {}, String(value));
   const dec = h(
     'button',
     {
@@ -2001,7 +2238,7 @@ function stepperControl({ value, min, max, onChange }) {
       disabled: value <= min,
       onclick: () => onChange(Math.max(min, value - 1)),
     },
-    '−',
+    icon('minus', { size: 14 }),
   );
   const inc = h(
     'button',
@@ -2011,7 +2248,7 @@ function stepperControl({ value, min, max, onChange }) {
       disabled: value >= max,
       onclick: () => onChange(Math.min(max, value + 1)),
     },
-    '+',
+    icon('plus', { size: 14 }),
   );
   return h('div', { class: 'stepper' }, dec, num, inc);
 }
@@ -2020,21 +2257,19 @@ function renderGenerator({ onUse = null, from = null } = {}) {
   let opts = sanitizeGeneratorOptions(state.settings?.generator);
   let current = '';
 
-  const valueEl = h('div', { class: 'gen-value' });
-  const bitsEl = h('span', {});
+  const valueEl = h('div', { class: 'gen-value', 'aria-live': 'polite' });
   const strengthEl = h('span', { class: 'gen-strength' });
-  const copyBtn = h(
-    'button',
-    {
-      class: 'icon-btn',
-      type: 'button',
-      title: t('actionCopy'),
-      'aria-label': t('actionCopy'),
-      onclick: () => copy(current, opts.mode === 'passphrase' ? t('generatorLabelPassphrase') : t('generatorLabelPassword'), copyBtn),
-    },
-    icon('copy', { size: 17 }),
-  );
-  const regenIcon = icon('sync', { size: 17 });
+  const meter = h('span', { class: 'meter', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'));
+  const copyLabel = () => (opts.mode === 'passphrase' ? t('generatorPassphrase') : t('fieldPassword'));
+  const copyBtn = onUse
+    ? iconButton('copy', t('actionCopy'), () => copy(current, copyLabel(), copyBtn))
+    : h(
+        'button',
+        { class: 'copy-btn', type: 'button', onclick: () => copy(current, copyLabel(), copyBtn) },
+        icon('copy', { size: 15 }),
+        h('span', {}, t('actionCopy')),
+      );
+  const regenIcon = icon('sync', { size: 18 });
   const regenBtn = h(
     'button',
     {
@@ -2070,10 +2305,10 @@ function renderGenerator({ onUse = null, from = null } = {}) {
     t('generatorPassphrase'),
   );
   const seg = h('div', { class: 'seg-track' }, pill, pwTab, phTab);
-  const controlsBox = h('div', { class: 'gen-panel' });
+  const controlsBox = h('div', { class: 'gen-controls' });
 
   const renderTokens = (text, animateIn) => {
-    valueEl.replaceChildren(...[...text].map((ch) => h('span', { class: `tok-${classifyChar(ch)}` }, ch)));
+    valueEl.replaceChildren(...tokens(text));
     if (animateIn) {
       animate(
         valueEl,
@@ -2091,9 +2326,8 @@ function renderGenerator({ onUse = null, from = null } = {}) {
     renderTokens(current, animateIn);
     const bits = estimateEntropy(opts);
     const info = strengthMeta(bits);
-    bitsEl.textContent = t('generatorEntropy', [String(bits)]);
-    strengthEl.textContent = info.label;
-    strengthEl.dataset.level = info.level;
+    strengthEl.replaceChildren(h('b', {}, info.label), ` · ${t('generatorEntropy', [String(bits)])}`);
+    meter.dataset.level = info.level;
   };
 
   const updateOpts = (patch) => {
@@ -2114,61 +2348,53 @@ function renderGenerator({ onUse = null, from = null } = {}) {
     updateOpts({ mode });
   };
 
+  const range = ({ value, min, max, label, key }) => {
+    const num = h('output', { class: 'range-num' }, String(value));
+    const input = h('input', {
+      class: 'range',
+      type: 'range',
+      min: String(min),
+      max: String(max),
+      value: String(value),
+      'aria-label': label,
+    });
+    const paint = () => input.style.setProperty('--fill', `${((input.value - min) / (max - min)) * 100}%`);
+    paint();
+    input.addEventListener('input', () => {
+      paint();
+      num.textContent = input.value;
+      opts = sanitizeGeneratorOptions({ ...opts, [key]: Number(input.value) });
+      regenerate(false);
+    });
+    input.addEventListener('change', () => updateOpts({ [key]: Number(input.value) }));
+    return h('div', { class: 'gen-range' }, h('div', { class: 'range-head' }, h('span', {}, label), num), input);
+  };
+
+  const toggleRow = (label, key) => {
+    const input = switchInput(opts[key]);
+    input.addEventListener('change', () => updateOpts({ [key]: input.checked }));
+    return formInline(label, input);
+  };
+
   const renderControls = () => {
     if (opts.mode === 'passphrase') {
-      const wordsNum = h('span', { class: 'gen-range-num' }, String(opts.words));
-      const wordsRange = h('input', {
-        class: 'gen-range',
-        type: 'range',
-        min: '3',
-        max: '10',
-        value: String(opts.words),
-        'aria-label': t('generatorWords'),
-      });
-      wordsRange.addEventListener('input', () => {
-        wordsNum.textContent = wordsRange.value;
-        opts = sanitizeGeneratorOptions({ ...opts, words: Number(wordsRange.value) });
-        regenerate(false);
-      });
-      wordsRange.addEventListener('change', () => updateOpts({ words: Number(wordsRange.value) }));
-
-      const sepSelect = h(
-        'select',
-        { class: 'gen-select', 'aria-label': t('generatorSeparator') },
-        ...PASS_SEPARATORS.map((sep) => h('option', { value: sep, selected: sep === opts.separator }, separatorLabel(sep))),
+      const sepSelect = selectInput(
+        PASS_SEPARATORS.map((sep) => h('option', { value: sep, selected: sep === opts.separator }, separatorLabel(sep))),
+        { label: t('generatorSeparator') },
       );
       sepSelect.addEventListener('change', () => updateOpts({ separator: sepSelect.value }));
-
-      const capSwitch = h('input', { class: 'pset-switch', type: 'checkbox', role: 'switch', checked: opts.capitalize });
-      capSwitch.addEventListener('change', () => updateOpts({ capitalize: capSwitch.checked }));
-
-      const numSwitch = h('input', { class: 'pset-switch', type: 'checkbox', role: 'switch', checked: opts.includeNumber });
-      numSwitch.addEventListener('change', () => updateOpts({ includeNumber: numSwitch.checked }));
-
       controlsBox.replaceChildren(
-        h('div', {}, h('div', { class: 'gen-range-head' }, h('span', {}, t('generatorWords')), wordsNum), wordsRange),
-        h('div', { class: 'gen-row' }, h('span', {}, t('generatorSeparator')), sepSelect),
-        h('label', { class: 'gen-row' }, h('span', {}, t('generatorCapitalize')), capSwitch),
-        h('label', { class: 'gen-row' }, h('span', {}, t('generatorIncludeNumber')), numSwitch),
+        range({ value: opts.words, min: 3, max: 10, label: t('generatorWords'), key: 'words' }),
+        h(
+          'div',
+          { class: 'form-card' },
+          formInline(t('generatorSeparator'), sepSelect),
+          toggleRow(t('generatorCapitalize'), 'capitalize'),
+          toggleRow(t('generatorIncludeNumber'), 'includeNumber'),
+        ),
       );
       return;
     }
-
-    const lenNum = h('span', { class: 'gen-range-num' }, String(opts.length));
-    const lenRange = h('input', {
-      class: 'gen-range',
-      type: 'range',
-      min: '5',
-      max: '128',
-      value: String(opts.length),
-      'aria-label': t('generatorLength'),
-    });
-    lenRange.addEventListener('input', () => {
-      lenNum.textContent = lenRange.value;
-      opts = sanitizeGeneratorOptions({ ...opts, length: Number(lenRange.value) });
-      regenerate(false);
-    });
-    lenRange.addEventListener('change', () => updateOpts({ length: Number(lenRange.value) }));
 
     const chip = (key, label) =>
       h(
@@ -2182,34 +2408,31 @@ function renderGenerator({ onUse = null, from = null } = {}) {
         label,
       );
 
-    const ambSwitch = h('input', { class: 'pset-switch', type: 'checkbox', role: 'switch', checked: opts.avoidAmbiguous });
-    ambSwitch.addEventListener('change', () => updateOpts({ avoidAmbiguous: ambSwitch.checked }));
-
     controlsBox.replaceChildren(
-      h('div', {}, h('div', { class: 'gen-range-head' }, h('span', {}, t('generatorLength')), lenNum), lenRange),
+      range({ value: opts.length, min: 5, max: 128, label: t('generatorLength'), key: 'length' }),
       h(
         'div',
-        { class: 'chip-grid' },
+        { class: 'chip-grid', role: 'group', 'aria-label': t('generatorCharacters') },
         chip('uppercase', t('generatorUppercase')),
         chip('lowercase', t('generatorLowercase')),
         chip('digits', t('generatorDigits')),
         chip('symbols', t('generatorSymbols')),
       ),
-      opts.digits &&
-        h(
-          'div',
-          { class: 'gen-row' },
-          h('span', {}, t('generatorMinDigits')),
-          stepperControl({ value: opts.minDigits, min: 0, max: 9, onChange: (minDigits) => updateOpts({ minDigits }) }),
-        ),
-      opts.symbols &&
-        h(
-          'div',
-          { class: 'gen-row' },
-          h('span', {}, t('generatorMinSymbols')),
-          stepperControl({ value: opts.minSymbols, min: 0, max: 9, onChange: (minSymbols) => updateOpts({ minSymbols }) }),
-        ),
-      h('label', { class: 'gen-row' }, h('span', {}, t('generatorAvoidAmbiguous')), ambSwitch),
+      h(
+        'div',
+        { class: 'form-card' },
+        opts.digits &&
+          formInline(
+            t('generatorMinDigits'),
+            stepperControl({ value: opts.minDigits, min: 0, max: 9, onChange: (minDigits) => updateOpts({ minDigits }) }),
+          ),
+        opts.symbols &&
+          formInline(
+            t('generatorMinSymbols'),
+            stepperControl({ value: opts.minSymbols, min: 0, max: 9, onChange: (minSymbols) => updateOpts({ minSymbols }) }),
+          ),
+        toggleRow(t('generatorAvoidAmbiguous'), 'avoidAmbiguous'),
+      ),
     );
   };
 
@@ -2221,25 +2444,16 @@ function renderGenerator({ onUse = null, from = null } = {}) {
     ? h(
         'header',
         { class: 'detail-head' },
+        iconButton('back', t('actionBack'), () => onUse(null)),
+        h('h1', { class: 'detail-title' }, t('generatorTitle')),
         h(
           'button',
-          { class: 'icon-btn', type: 'button', title: t('actionBack'), 'aria-label': t('actionBack'), onclick: () => onUse(null) },
-          icon('back', { size: 18 }),
+          { class: 'fill-btn', type: 'button', onclick: () => onUse(current) },
+          icon('check', { size: 15 }),
+          t('actionUsePassword'),
         ),
-        h('div', { class: 'detail-title' }, h('b', {}, t('generatorTitle'))),
-        h('button', { class: 'fill-btn', type: 'button', onclick: () => onUse(current) }, t('actionUsePassword')),
       )
-    : h(
-        'header',
-        { class: 'topbar' },
-        brandMark(24),
-        h('div', { class: 'site-chip' }, h('b', {}, t('generatorTitle')), h('span', {}, state.settings.email)),
-        h(
-          'button',
-          { class: 'icon-btn', type: 'button', title: t('actionLock'), 'aria-label': t('actionLock'), onclick: lock },
-          icon('lock', { size: 17 }),
-        ),
-      );
+    : topbar(t('generatorTitle'));
 
   const view = h(
     'section',
@@ -2252,156 +2466,211 @@ function renderGenerator({ onUse = null, from = null } = {}) {
       h(
         'div',
         { class: 'gen-card' },
-        h('div', { class: 'gen-output-row' }, valueEl, h('div', { class: 'gen-actions' }, regenBtn, copyBtn)),
-        h('div', { class: 'gen-meta' }, bitsEl, strengthEl),
+        valueEl,
+        h('div', { class: 'gen-foot' }, meter, strengthEl, h('div', { class: 'gen-actions' }, regenBtn, copyBtn)),
       ),
       controlsBox,
     ),
   );
-  setView(view, { from, tab: onUse ? null : 'generator' });
+  setView(view, { from, tab: onUse ? 'vault' : 'generator', root: !onUse });
 }
 
-function renderPopupSettings({ from = null } = {}) {
-  const autoLockSelect = h(
-    'select',
-    { class: 'pset-select', 'aria-label': t('optionsAutoLock') },
-    ...AUTO_LOCK_CHOICES.map((v) =>
-      h(
-        'option',
-        { value: String(v), selected: v === state.settings.autoLockMinutes },
-        v === 0 ? t('lockOnRestart') : v < 60 ? t('minutesCount', [String(v)]) : t('hoursCount', [String(v / 60)]),
-      ),
-    ),
-  );
-  const clipSelect = h(
-    'select',
-    { class: 'pset-select', 'aria-label': t('optionsClipboard') },
-    ...CLIPBOARD_CHOICES.map((v) =>
-      h(
-        'option',
-        { value: String(v), selected: v === state.settings.clipboardClearSeconds },
-        v === 0 ? t('clipboardNever') : v < 60 ? t('secondsCount', [String(v)]) : t('minutesCount', [String(v / 60)]),
-      ),
-    ),
-  );
-  const matchSelect = h(
-    'select',
-    { class: 'pset-select', 'aria-label': t('optionsUriMatch') },
-    ...[UriMatch.Domain, UriMatch.Host, UriMatch.StartsWith, UriMatch.Exact].map((v) =>
-      h('option', { value: String(v), selected: v === state.settings.defaultUriMatch }, t(`uriMatch${v}`)),
-    ),
-  );
-  const twoFaSwitch = h('input', {
-    class: 'pset-switch',
-    type: 'checkbox',
-    role: 'switch',
-    checked: state.settings.rememberTwoFactor,
-  });
+function lockLabel(minutes) {
+  if (minutes === 0) return t('lockOnRestart');
+  return minutes < 60 ? t('minutesCount', [String(minutes)]) : t('hoursCount', [String(minutes / 60)]);
+}
 
+function clipboardLabel(seconds) {
+  if (seconds === 0) return t('clipboardNever');
+  return seconds < 60 ? t('secondsCount', [String(seconds)]) : t('minutesCount', [String(seconds / 60)]);
+}
+
+function accordion(id, glyph, title, summary, ...content) {
+  const open = state.openSections.has(id);
+  const panel = h('div', { class: 'acc-panel', id: `acc-${id}`, hidden: !open }, h('div', { class: 'acc-inner' }, content));
+  const head = h(
+    'button',
+    { class: 'acc-head', type: 'button', 'aria-expanded': String(open), 'aria-controls': `acc-${id}` },
+    icon(glyph, { size: 18, className: 'acc-glyph' }),
+    h('span', { class: 'acc-text' }, h('span', { class: 'acc-title' }, title), h('span', { class: 'acc-summary' }, summary)),
+    icon('chevron', { size: 16, className: 'acc-chevron' }),
+  );
+  const section = h('section', { class: 'acc', dataset: { open: String(open) } }, head, panel);
+  let running = null;
+  head.addEventListener('click', () => {
+    const opening = head.getAttribute('aria-expanded') !== 'true';
+    head.setAttribute('aria-expanded', String(opening));
+    section.dataset.open = String(opening);
+    if (opening) state.openSections.add(id);
+    else state.openSections.delete(id);
+    const from = running ? panel.getBoundingClientRect().height : opening ? 0 : panel.scrollHeight;
+    running?.cancel();
+    panel.hidden = false;
+    const to = opening ? panel.scrollHeight : 0;
+    if (reducedMotion() || typeof panel.animate !== 'function') {
+      panel.hidden = !opening;
+      running = null;
+      return;
+    }
+    running = panel.animate(
+      [
+        { height: `${from}px`, opacity: opening ? 0.4 : 1 },
+        { height: `${to}px`, opacity: opening ? 1 : 0 },
+      ],
+      { duration: 220, easing: EASE_IN_OUT },
+    );
+    const mine = running;
+    mine.finished
+      .then(() => {
+        if (running !== mine) return;
+        panel.hidden = !opening;
+        running = null;
+      })
+      .catch(() => undefined);
+  });
+  return section;
+}
+
+function valueChip(glyph, text) {
+  return h('span', { class: 'chip-value' }, icon(glyph, { size: 13 }), text);
+}
+
+async function shortcutRows() {
+  const commands = await chrome.commands.getAll().catch(() => []);
+  return commands
+    .filter((c) => c.shortcut)
+    .map((c) => ({
+      name: c.name === '_execute_action' ? t('commandOpen') : c.description,
+      keys: c.shortcut.split('+'),
+    }));
+}
+
+function renderSettings({ from = null, locked = false, quiet = false } = {}) {
+  const settings = state.settings;
   const persist = async (patch) => {
     state.settings = await saveSettings(patch);
     toast(t('toastSaved'));
+    refreshSummaries();
   };
+  const autoLockSelect = selectInput(
+    AUTO_LOCK_CHOICES.map((v) => h('option', { value: String(v), selected: v === settings.autoLockMinutes }, lockLabel(v))),
+  );
+  const clipSelect = selectInput(
+    CLIPBOARD_CHOICES.map((v) => h('option', { value: String(v), selected: v === settings.clipboardClearSeconds }, clipboardLabel(v))),
+  );
+  const matchSelect = selectInput(
+    [UriMatch.Domain, UriMatch.Host, UriMatch.StartsWith, UriMatch.Exact].map((v) =>
+      h('option', { value: String(v), selected: v === settings.defaultUriMatch }, t(`uriMatch${v}`)),
+    ),
+  );
+  const twoFaSwitch = switchInput(settings.rememberTwoFactor);
   autoLockSelect.addEventListener('change', () => persist({ autoLockMinutes: Number(autoLockSelect.value) }));
   clipSelect.addEventListener('change', () => persist({ clipboardClearSeconds: Number(clipSelect.value) }));
   matchSelect.addEventListener('change', () => persist({ defaultUriMatch: Number(matchSelect.value) }));
   twoFaSwitch.addEventListener('change', () => persist({ rememberTwoFactor: twoFaSwitch.checked }));
 
-  const testBtn = h(
-    'button',
-    {
-      class: 'btn btn-quiet',
-      type: 'button',
-      onclick: async () => {
-        testBtn.disabled = true;
-        try {
-          const ok = await createClient(state.settings).alive();
-          if (!ok) throw new ApiError('alive', { code: 'alive' });
-          toast(t('connectionOk', [displayHost(state.settings.serverUrl)]));
-        } catch (error) {
-          toast(error.code === 'network' ? t('errorNetwork', [displayHost(state.settings.serverUrl)]) : t('connectionFailed'), {
-            error: true,
-          });
-        } finally {
-          testBtn.disabled = false;
-        }
-      },
-    },
-    t('actionTestConnection'),
+  const securitySummary = h('span', { class: 'acc-chips' });
+  const autofillSummary = h('span', { class: 'acc-chips' });
+  const shortcutSummary = h('span', { class: 'acc-chips' });
+  const refreshSummaries = () => {
+    securitySummary.replaceChildren(
+      valueChip('lock', lockLabel(state.settings.autoLockMinutes)),
+      valueChip('copy', clipboardLabel(state.settings.clipboardClearSeconds)),
+    );
+    autofillSummary.replaceChildren(valueChip('globe', t(`uriMatch${state.settings.defaultUriMatch}`)));
+  };
+  refreshSummaries();
+
+  const keys = h('dl', { class: 'keys' });
+  shortcutRows().then((rows) => {
+    shortcutSummary.replaceChildren(rows[0] ? h('span', { class: 'chip-value' }, rows[0].keys.join('+')) : t('shortcutsNone'));
+    keys.replaceChildren(
+      ...(rows.length
+        ? rows.flatMap((row) => [
+            h('dt', {}, row.name),
+            h(
+              'dd',
+              {},
+              row.keys.map((k) => h('kbd', {}, k)),
+            ),
+          ])
+        : [h('dd', { class: 'keys-none' }, t('shortcutsNone'))]),
+    );
+  });
+
+  const link = (href, label) =>
+    h('a', { class: 'about-link', href, target: '_blank', rel: 'noreferrer' }, h('span', {}, label), icon('external', { size: 14 }));
+
+  const body = h(
+    'div',
+    { class: 'settings-body' },
+    accordion(
+      'security',
+      'shield',
+      t('optionsSecurity'),
+      securitySummary,
+      h(
+        'div',
+        { class: 'form-card' },
+        formInline(t('optionsAutoLock'), autoLockSelect, t('optionsAutoLockHelp')),
+        formInline(t('optionsClipboard'), clipSelect, t('optionsClipboardHelp')),
+        formInline(t('optionsRememberTwoFactor'), twoFaSwitch, t('optionsRememberTwoFactorHelp')),
+      ),
+    ),
+    accordion(
+      'autofill',
+      'fill',
+      t('optionsAutofill'),
+      autofillSummary,
+      h('div', { class: 'form-card' }, formInline(t('optionsUriMatch'), matchSelect, t('optionsUriMatchHelp'))),
+    ),
+    accordion(
+      'shortcuts',
+      'keyboard',
+      t('optionsShortcuts'),
+      shortcutSummary,
+      h('div', { class: 'form-card keys-card' }, keys, h('p', { class: 'form-help' }, t('optionsShortcutsHelp'))),
+    ),
+    accordion(
+      'about',
+      'info',
+      t('optionsAbout'),
+      h('span', { class: 'acc-chips' }, t('versionLabel', [extensionVersion()])),
+      h(
+        'div',
+        { class: 'form-card about' },
+        link(REPOSITORY, t('linkSource')),
+        link(`${REPOSITORY}/blob/main/PRIVACY.md`, t('linkPrivacy')),
+        link(`${REPOSITORY}/issues/new/choose`, t('linkIssue')),
+      ),
+      h('p', { class: 'disclaimer' }, t('disclaimer')),
+    ),
   );
 
-  const signOutBtn = h(
-    'button',
-    {
-      class: 'btn btn-danger',
-      type: 'button',
-      onclick: async () => {
-        await lockNow(store);
-        await forgetAccount();
-        state.settings = await loadSettings();
-        state.vault = null;
-        state.meta = null;
-        resetVaultViewState();
-        renderConnect();
-      },
-    },
-    t('actionSignOut'),
-  );
-
+  const back = () => (state.settings.serverUrl && state.settings.email ? renderUnlock() : renderConnect());
   const view = h(
     'section',
-    { class: 'view popup-settings' },
-    h(
-      'header',
-      { class: 'topbar' },
-      brandMark(24),
-      h('div', { class: 'site-chip' }, h('b', {}, t('actionSettings')), h('span', {}, state.settings.email)),
-      h(
-        'button',
-        { class: 'icon-btn', type: 'button', title: t('actionLock'), 'aria-label': t('actionLock'), onclick: lock },
-        icon('lock', { size: 17 }),
-      ),
-    ),
-    h(
-      'div',
-      { class: 'pset-body' },
-      h(
-        'section',
-        { class: 'pset-card' },
-        h('h2', {}, t('optionsAccount')),
-        h(
-          'div',
-          { class: 'pset-row' },
-          h('div', {}, h('div', {}, t('fieldServer')), h('div', { class: 'pset-meta' }, state.settings.serverUrl)),
-        ),
-        h('div', { class: 'pset-actions' }, testBtn, signOutBtn),
-      ),
-      h(
-        'section',
-        { class: 'pset-card' },
-        h('h2', {}, t('optionsSecurity')),
-        h('label', { class: 'pset-row' }, h('span', {}, t('optionsAutoLock')), autoLockSelect),
-        h('label', { class: 'pset-row' }, h('span', {}, t('optionsClipboard')), clipSelect),
-        h('label', { class: 'pset-row' }, h('span', {}, t('optionsRememberTwoFactor')), twoFaSwitch),
-      ),
-      h(
-        'section',
-        { class: 'pset-card' },
-        h('h2', {}, t('optionsAutofill')),
-        h('label', { class: 'pset-row' }, h('span', {}, t('optionsUriMatch')), matchSelect),
-      ),
-      h(
-        'button',
-        {
-          class: 'btn btn-quiet',
-          type: 'button',
-          onclick: () => chrome.runtime.openOptionsPage(),
-        },
-        t('optionsOpenFull'),
-      ),
-    ),
+    { class: 'view settings' },
+    locked
+      ? h(
+          'header',
+          { class: 'detail-head' },
+          iconButton('back', t('actionBack'), back),
+          h('h1', { class: 'detail-title' }, t('actionSettings')),
+        )
+      : topbar(t('actionSettings')),
+    body,
   );
-  setView(view, { from, tab: 'settings' });
+  if (locked) {
+    view.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') back();
+    });
+  }
+  if (quiet) {
+    clear(app).append(view);
+    return;
+  }
+  setView(view, { from, tab: locked ? null : 'settings', root: !locked });
 }
 
 async function copy(value, label, button = null) {
@@ -2409,53 +2678,131 @@ async function copy(value, label, button = null) {
   const ok = await writeClipboard(value);
   if (!ok) return toast(t('toastCopyFailed'), { error: true });
   await store.touch();
-  if (button) {
-    const original = [...button.childNodes];
-    button.replaceChildren(icon('check', { size: 16 }));
-    button.style.color = 'var(--success)';
-    animate(button, [{ transform: 'scale(0.7)' }, { transform: 'scale(1.12)' }, { transform: 'none' }], {
-      duration: 320,
-      easing: EASE_OUT,
-    });
-    setTimeout(() => {
-      button.replaceChildren(...original);
-      button.style.color = '';
-    }, 1300);
-  }
+  if (button) confirmPress(button);
   const seconds = state.settings.clipboardClearSeconds;
-  toast(seconds ? t('toastCopiedClears', [label, String(seconds)]) : t('toastCopied', [label]), {
-    duration: seconds ? seconds * 1000 : 1800,
-    progress: Boolean(seconds),
-  });
   clearTimeout(clipboardTimer);
-  if (seconds) {
-    clipboardTimer = setTimeout(() => writeClipboard(''), seconds * 1000);
-  }
+  clipboardCountdown = seconds ? { endsAt: Date.now() + seconds * 1000, total: seconds * 1000 } : null;
+  if (seconds) clipboardTimer = setTimeout(() => writeClipboard(''), seconds * 1000);
+  toast(seconds ? t('toastCopiedClears', [label, String(seconds)]) : t('toastCopied', [label]), {
+    duration: 3200,
+    countdown: clipboardCountdown,
+  });
 }
 
-function toast(text, { error = false, duration = 1800, progress = false } = {}) {
-  clearTimeout(toastTimer);
-  toastEl.className = `toast ${error ? 'error' : ''}`;
-  const bar = progress ? h('span', { class: 'bar' }) : null;
-  toastEl.replaceChildren(icon(error ? 'alert' : 'check', { size: 15 }), h('span', {}, text), bar ?? '');
-  toastEl.hidden = false;
-  animate(
-    toastEl,
-    [
-      { opacity: 0, transform: 'translate(-50%, 10px) scale(0.96)' },
-      { opacity: 1, transform: 'translate(-50%, 0) scale(1)' },
-    ],
-    { duration: 260, easing: EASE_OUT },
-  );
-  if (bar) bar.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration, easing: 'linear', fill: 'forwards' });
-  toastTimer = setTimeout(
-    async () => {
-      await animate(toastEl, [{ opacity: 1 }, { opacity: 0, transform: 'translate(-50%, 6px)' }], { duration: 180 });
-      toastEl.hidden = true;
-    },
-    Math.min(duration, 6000),
-  );
+function confirmPress(button) {
+  if (button.dataset.confirmed) return;
+  const original = [...button.childNodes];
+  button.dataset.confirmed = '';
+  button.replaceChildren(icon('check', { size: 16 }), ...original.filter((node) => node.nodeName === 'SPAN'));
+  animate(button.firstChild, [{ transform: 'scale(0.6)' }, { transform: 'scale(1.15)' }, { transform: 'none' }], {
+    duration: 320,
+    easing: EASE_OUT,
+  });
+  setTimeout(() => {
+    button.replaceChildren(...original);
+    delete button.dataset.confirmed;
+  }, 1300);
 }
+
+const toastState = { timer: null, remaining: 0, startedAt: 0, bar: null, dockTimer: null };
+
+function drain(el, countdown) {
+  const left = countdown.endsAt - Date.now();
+  if (left <= 0) return null;
+  return el.animate([{ transform: `scaleX(${left / countdown.total})` }, { transform: 'scaleX(0)' }], {
+    duration: left,
+    easing: 'linear',
+    fill: 'forwards',
+  });
+}
+
+function toast(text, { error = false, duration = error ? 4500 : 2200, countdown = null } = {}) {
+  const wasOpen = toastEl.dataset.open === 'true';
+  clearTimeout(toastState.timer);
+  toastState.bar?.cancel();
+  stopDockTimer();
+  const bar = countdown ? h('span', { class: 'toast-bar', 'aria-hidden': 'true' }) : null;
+  const body = h(
+    'span',
+    { class: 'toast-body' },
+    icon(error ? 'alert' : 'check', { size: 16, className: 'toast-icon' }),
+    h('span', { class: 'toast-text' }, text),
+  );
+  toastEl.replaceChildren(body, bar ?? '');
+  toastEl.dataset.kind = error ? 'error' : 'success';
+  toastEl.hidden = false;
+  if (wasOpen) {
+    animate(
+      body,
+      [
+        { opacity: 0.2, transform: 'translateY(4px)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 200, easing: EASE_OUT },
+    );
+  } else {
+    void toastEl.offsetWidth;
+    toastEl.dataset.open = 'true';
+    if (!tabbarEl.hidden) {
+      animate(tabbarEl, [{ transform: 'none' }, { transform: 'scale(1.012, 0.955)' }, { transform: 'none' }], {
+        duration: 380,
+        easing: EASE_OUT,
+      });
+    }
+  }
+  toastState.bar = bar && countdown ? drain(bar, countdown) : null;
+  toastState.remaining = duration;
+  scheduleToastClose();
+}
+
+function scheduleToastClose() {
+  toastState.startedAt = Date.now();
+  toastState.timer = setTimeout(closeToast, toastState.remaining);
+}
+
+function closeToast() {
+  clearTimeout(toastState.timer);
+  toastEl.dataset.open = 'false';
+  if (toastState.bar && clipboardCountdown && !tabbarEl.hidden) startDockTimer();
+}
+
+function startDockTimer() {
+  const line = tabbarEl.querySelector('.dock-timer');
+  if (!line) return;
+  stopDockTimer();
+  const animation = drain(line, clipboardCountdown);
+  if (!animation) return;
+  line.dataset.running = 'true';
+  toastState.dockTimer = animation;
+  animation.finished
+    .then(() => {
+      if (toastState.dockTimer === animation) stopDockTimer();
+    })
+    .catch(() => undefined);
+}
+
+function stopDockTimer() {
+  const line = tabbarEl.querySelector('.dock-timer');
+  if (line) line.dataset.running = 'false';
+  toastState.dockTimer?.cancel();
+  toastState.dockTimer = null;
+}
+
+toastEl.addEventListener('pointerenter', () => {
+  if (toastEl.dataset.open !== 'true') return;
+  clearTimeout(toastState.timer);
+  toastState.remaining = Math.max(600, toastState.remaining - (Date.now() - toastState.startedAt));
+});
+toastEl.addEventListener('pointerleave', () => {
+  if (toastEl.dataset.open === 'true') scheduleToastClose();
+});
+toastEl.addEventListener('transitionend', (event) => {
+  if (event.propertyName === 'opacity' && toastEl.dataset.open === 'false') {
+    toastState.bar?.cancel();
+    toastState.bar = null;
+    toastEl.hidden = true;
+  }
+});
 
 document.addEventListener('keydown', (event) => {
   const search = app.querySelector('.search input');
@@ -2475,10 +2822,31 @@ chrome.runtime.onMessage.addListener((msg) => {
   }
 });
 
+async function launchTab() {
+  if (SURFACE === 'popup') return 'vault';
+  const { [LAUNCH_KEY]: launch } = await chrome.storage.session.get(LAUNCH_KEY);
+  if (launch) await chrome.storage.session.remove(LAUNCH_KEY);
+  if (TABS.some((tab) => tab.id === launch)) return launch;
+  return SURFACE === 'window' ? 'settings' : 'vault';
+}
+
+function followActiveTab() {
+  const refresh = async () => {
+    state.tab = await activeTab().catch(() => null);
+    if (state.vault && state.atRoot && state.activeTabName === 'vault') renderVault({ keepScroll: true, quiet: true });
+  };
+  chrome.tabs.onActivated?.addListener(refresh);
+  chrome.tabs.onUpdated?.addListener((tabId, change) => {
+    if (change.url && tabId === state.tab?.id) refresh();
+  });
+}
+
 async function start() {
   document.title = t('extensionName');
   state.settings = await loadSettings();
+  state.activeTabName = await launchTab();
   state.tab = await activeTab().catch(() => null);
+  if (SURFACE !== 'popup') followActiveTab();
   if (!state.settings.serverUrl || !state.settings.email) return renderConnect();
   let meta = await store.meta();
   if (meta && (isAutoLockDue(meta, state.settings) || meta.email !== state.settings.email || meta.serverUrl !== state.settings.serverUrl)) {
@@ -2495,7 +2863,9 @@ async function start() {
     }
     state.vault = await openVault(meta, sync);
     await store.touch();
-    await renderVault();
+    if (state.activeTabName === 'settings') renderSettings();
+    else if (state.activeTabName === 'generator') renderGenerator();
+    else await renderVault();
   } catch (error) {
     if (error instanceof ApiError && (error.code === 'unauthorized' || error.status === 400)) return lock(t('sessionExpired'));
     renderUnlock(describeError(error).text);

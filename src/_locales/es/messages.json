@@ -38,9 +38,6 @@
   "actionHide": {
     "message": "Ocultar"
   },
-  "actionLock": {
-    "message": "Bloquear"
-  },
   "actionLogIn": {
     "message": "Iniciar sesión"
   },
@@ -97,9 +94,6 @@
   },
   "connectionFailed": {
     "message": "El servidor no ha respondido como se esperaba."
-  },
-  "connectionOk": {
-    "message": "$1 ha respondido. Todo parece correcto."
   },
   "disclaimer": {
     "message": "Sin relación con Bitwarden Inc. ni con el proyecto Vaultwarden. Bitwarden es una marca de Bitwarden Inc."
@@ -273,7 +267,7 @@
     "message": "Usuario"
   },
   "fieldWebsite": {
-    "message": "sitio web"
+    "message": "Sitio web"
   },
   "fieldWebsites": {
     "message": "Sitios web"
@@ -323,12 +317,6 @@
   "noResultsTitle": {
     "message": "Sin resultados"
   },
-  "notConnected": {
-    "message": "Sin conectar"
-  },
-  "optionsAccount": {
-    "message": "Cuenta"
-  },
   "optionsAutoLock": {
     "message": "Bloquear tras inactividad"
   },
@@ -358,15 +346,6 @@
   },
   "optionsShortcutsHelp": {
     "message": "Tarn los asigna si ningún otro atajo los usa."
-  },
-  "optionsSignOut": {
-    "message": "Cerrar sesión en este dispositivo"
-  },
-  "optionsSignOutHelp": {
-    "message": "Bloquea la caja fuerte y olvida el servidor y el correo. Tu caja fuerte sigue en el servidor."
-  },
-  "optionsSubtitle": {
-    "message": "Ajustes"
   },
   "optionsUriMatch": {
     "message": "Detección de coincidencias"
@@ -413,9 +392,6 @@
   "showMore": {
     "message": "Mostrar $1 más"
   },
-  "stateLocked": {
-    "message": "Bloqueada"
-  },
   "stateUnlocked": {
     "message": "Desbloqueada"
   },
@@ -435,10 +411,10 @@
     "message": "Descargando tu caja fuerte…"
   },
   "toastCopied": {
-    "message": "$1 copiado"
+    "message": "$1 en el portapapeles"
   },
   "toastCopiedClears": {
-    "message": "$1 copiado · se borra en $2 s"
+    "message": "$1 en el portapapeles · se borra en $2 s"
   },
   "toastCopyFailed": {
     "message": "No se ha podido copiar"
@@ -448,12 +424,6 @@
   },
   "toastSaved": {
     "message": "Guardado"
-  },
-  "toastSignedOut": {
-    "message": "Sesión cerrada"
-  },
-  "toastSynced": {
-    "message": "Caja fuerte sincronizada"
   },
   "totpInvalid": {
     "message": "Secreto no válido"
@@ -537,7 +507,7 @@
     "message": "Sí"
   },
   "tabVault": {
-    "message": "Baúl"
+    "message": "Caja fuerte"
   },
   "tabGenerator": {
     "message": "Generador"
@@ -623,15 +593,6 @@
   "strengthVeryStrong": {
     "message": "Muy fuerte"
   },
-  "generatorLabelPassword": {
-    "message": "contraseña"
-  },
-  "generatorLabelPassphrase": {
-    "message": "frase de paso"
-  },
-  "optionsOpenFull": {
-    "message": "Abrir ajustes completos"
-  },
   "actionDecrease": {
     "message": "Reducir"
   },
@@ -645,7 +606,7 @@
     "message": "Limpiar filtros"
   },
   "filterVault": {
-    "message": "Baúl"
+    "message": "Caja fuerte"
   },
   "filterCollection": {
     "message": "Colección"
@@ -670,5 +631,56 @@
   },
   "noFilteredResultsBody": {
     "message": "Ningún elemento coincide con los filtros activos."
+  },
+  "actionSidePanel": {
+    "message": "Abrir en el panel lateral"
+  },
+  "actionPopOut": {
+    "message": "Abrir en una ventana"
+  },
+  "accountLabel": {
+    "message": "Cuenta: $1"
+  },
+  "accountSynced": {
+    "message": "Sincronizada $1"
+  },
+  "actionLockNow": {
+    "message": "Bloquear ahora"
+  },
+  "accountSignOutHelp": {
+    "message": "Olvidar esta cuenta en este dispositivo"
+  },
+  "stepWorking": {
+    "message": "Un momento…"
+  },
+  "connectionShortOk": {
+    "message": "Conectado"
+  },
+  "errorServerAccess": {
+    "message": "Tarn necesita tu permiso para conectar con $1."
+  },
+  "errorOpenView": {
+    "message": "No se ha podido abrir esta vista aquí."
+  },
+  "editorType": {
+    "message": "Tipo de elemento"
+  },
+  "typeLoginShort": {
+    "message": "Acceso"
+  },
+  "typeNoteShort": {
+    "message": "Nota"
+  },
+  "generatorCharacters": {
+    "message": "Caracteres"
+  },
+  "optionsAbout": {
+    "message": "Acerca de"
+  },
+  "placeholderMonth": {
+    "message": "MM"
+  },
+  "placeholderYear": {
+    "message": "AAAA"
   }
 }

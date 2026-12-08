@@ -2,11 +2,17 @@
 
 ## Tarn could not reach your server
 
-The popup says _Tarn could not reach vault.example.com_, or **Test connection** in Settings fails, while the web vault opens fine in a tab.
+The popup says _Tarn could not reach vault.example.com_, or **Test connection** in the account menu (the initials at the top right) fails, while the web vault opens fine in a tab.
 
-**Why.** Tarn loads extension pages from a `tarn-extension://<id>` origin. Chrome and Firefox let an extension with host permissions call any server; Tarn currently treats those calls as ordinary cross-origin requests, so the server must allow the extension's origin with an `Access-Control-Allow-Origin` header. Vaultwarden only sends that header for its own web vault and for Bitwarden's desktop and Safari apps, so WebKit blocks the response.
+**Allow the server.** Extension pages in Tarn reach only the servers you allow. The extension asks the first time you log in and when you press **Test connection**; if you refused, the popup says _Tarn needs your permission to reach vault.example.com_. Wait a minute (Tarn ignores repeated requests for 60 seconds after a refusal) and try again, or add the server yourself in Tarn under Settings › Extensions. The grant does not apply in a private space, at Lockdown or for a site set to Lockdown, and at Strict an `http://` server is upgraded to HTTPS. A request sent in the very moment you allow a server can fail once: try again.
 
-This was confirmed with WebKitGTK configured the way Tarn configures its extension scheme: requests fail without the header, and succeed once the server (or WebKit's CORS allowlist) allows the origin. The lasting fix belongs in Tarn: applying an extension's `host_permissions` to its pages with `webkit_web_view_set_cors_allowlist`, as Chrome does. Until then, add the header in your reverse proxy.
+Bitwarden cloud keeps its API and its login service on two hosts (`api.bitwarden.com` and `identity.bitwarden.com`, or the `.eu` pair); the extension asks for both in one prompt.
+
+**Check your Tarn version.** The prompt needs a release that includes Quavon-dev/tarn-browser#210. Earlier releases have no `chrome.permissions` for extension pages: the extension skips the request and the server must allow the extension's origin itself.
+
+### Older Tarn versions: add a CORS header
+
+Chrome and Firefox let an extension with host permissions call any server; older Tarn treats those calls as ordinary cross-origin requests, so the server must send an `Access-Control-Allow-Origin` header for the extension's origin. Vaultwarden only sends that header for its own web vault and for Bitwarden's desktop and Safari apps, so WebKit blocks the response.
 
 The rules below answer only origins of the form `tarn-extension://` followed by 32 hexadecimal digits, so they open nothing to websites. Every Tarn profile has its own extension origin, which is why the rule matches the pattern rather than one value. Each snippet was tested in front of Vaultwarden 1.37 with a WebKitGTK page on a `tarn-extension://` origin.
 
@@ -67,7 +73,7 @@ Attach the middleware to the Vaultwarden router. (Unlike the two above, this sni
 
 ### bitwarden.com
 
-You cannot add headers to Bitwarden's servers, so Bitwarden cloud accounts work only once Tarn applies host permissions to extension pages.
+You cannot add headers to Bitwarden's servers, so Bitwarden cloud accounts need a Tarn release with the permission prompt.
 
 ### Other causes
 

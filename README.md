@@ -14,12 +14,12 @@ Zero dependencies, no telemetry, and your master password never leaves the devic
 
 [Install](#install) · [Server setup](#server-setup) · [Security](#security) · [Documentation](#documentation) · [Contributing](CONTRIBUTING.md)
 
-<img src="docs/media/hero.webp" alt="The extension's popup: the locked vault, the vault list with a login for the current site, and an item with its live one-time code" width="840">
+<img src="docs/media/hero.webp" alt="The extension's popup: the locked vault, the vault list with the logins for the current site and the add button, and an item with its live one-time code and a copy confirmation rising from the tab bar" width="840">
 
 </div>
 
 > [!NOTE]
-> Version 0.1 reads your vault: it does not create or edit items yet. Until Tarn lets extension pages reach a server without CORS headers ([details](docs/troubleshooting.md#tarn-could-not-reach-your-server)), your server needs one line of reverse-proxy configuration.
+> Version 0.1 reads your vault: creating and editing items arrives in the next release. On Tarn 0.1.9 and earlier your server needs one line of reverse-proxy configuration ([details](docs/troubleshooting.md#older-tarn-versions-add-a-cors-header)).
 
 ## Why
 
@@ -54,20 +54,11 @@ gh attestation verify vaultwarden-for-tarn.zip --repo Alberviz/tarn-vaultwarden
 
 ## Server setup
 
-Vaultwarden is the primary target; every change is tested against Vaultwarden 1.37 in CI. Bitwarden's own servers (bitwarden.com, bitwarden.eu) speak the same protocol, but they cannot work until Tarn fixes the problem below, because you cannot put a proxy in front of them.
+Vaultwarden is the primary target; every change is tested against Vaultwarden 1.37 in CI. Bitwarden's own servers (bitwarden.com, bitwarden.eu) speak the same protocol.
 
-Tarn loads extension pages from a `tarn-extension://` origin and, unlike Chrome and Firefox, does not exempt them from CORS. Vaultwarden only sends CORS headers for its own web vault, so the browser blocks the extension's requests. Until Tarn changes this, add one header in the reverse proxy in front of your server. With Caddy:
+The first time you log in, Tarn asks whether the extension may reach your server. It names the server and says when it sits on your own network. Allow it and nothing needs changing on the server: no reverse-proxy header, no CORS setting. You can review or remove the server in Tarn under Settings › Extensions.
 
-```caddy
-vault.example.com {
-	@tarn header_regexp tarn Origin ^tarn-extension://[0-9a-f]{32}$
-	header @tarn Access-Control-Allow-Origin {re.tarn.0}
-	header @tarn Vary Origin
-	reverse_proxy localhost:8080
-}
-```
-
-nginx, Traefik and the reasoning behind the rule are in [docs/troubleshooting.md](docs/troubleshooting.md#tarn-could-not-reach-your-server). The rule only answers Tarn extension origins, so it opens nothing to websites.
+This needs a Tarn release that includes Quavon-dev/tarn-browser#210. On an older Tarn there is no prompt, extension pages are subject to CORS, and the server needs one reverse-proxy header, described in [docs/troubleshooting.md](docs/troubleshooting.md#older-tarn-versions-add-a-cors-header). Bitwarden cloud accounts need the newer Tarn, because you cannot put a proxy in front of Bitwarden's servers.
 
 ## Security
 
@@ -86,7 +77,8 @@ The design, threat model and known limits are in [docs/security.md](docs/securit
 | `storage`           | Your server address, email and settings; the unlocked session in memory-only session storage |
 | `activeTab`         | Read the address of the tab you open the popup on, to show matching logins                   |
 | `alarms`            | Lock the vault after the inactivity time you choose                                          |
-| Access to all sites | Fill login forms on the sites you allow, and reach your server                               |
+| `sidePanel`         | Keep the vault open beside the page in Tarn's side panel                                     |
+| Access to all sites | Fill login forms on the sites you allow, and reach your server once you allow it in Tarn     |
 
 ## Keyboard shortcuts
 
@@ -103,7 +95,7 @@ Tarn skips a suggested shortcut that another one already uses.
 
 - [Architecture](docs/architecture.md): how the popup, background page and content script divide the work, and how the vault survives Tarn stopping idle background pages.
 - [Security](docs/security.md): cryptography, storage, autofill rules and the threat model.
-- [Troubleshooting](docs/troubleshooting.md): CORS, sites where filling does nothing, shortcuts, slow unlocking.
+- [Troubleshooting](docs/troubleshooting.md): reaching your server, sites where filling does nothing, shortcuts, slow unlocking.
 - [Changelog](CHANGELOG.md)
 
 ## Roadmap

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" data-surface="panel">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Vaultwarden for Tarn</title>
+    <link rel="stylesheet" href="/ui/tokens.css" />
+    <link rel="stylesheet" href="/popup/popup.css" />
+    <script type="module" src="/popup/popup.js"></script>
+  </head>
+  <body>
+    <div class="frost" aria-hidden="true"></div>
+    <div class="shell">
+      <main id="app" class="app" aria-live="polite"></main>
+      <div id="dock" class="dock" data-bar="hidden">
+        <div id="toast" class="toast" role="status" aria-live="polite" data-open="false" hidden></div>
+        <nav id="tabbar" class="tabbar" hidden></nav>
+      </div>
+    </div>
+  </body>
+</html>
