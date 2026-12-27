@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 ### Added
 
 - Autofill cards and identities from the popup (including `<select>` expiry/country fields and `<textarea>` addresses) with confirmation on plain `http://` pages for cards and off-screen decoy rejection.
@@ -49,5 +51,6 @@ The first release: a read-only Vaultwarden and Bitwarden client for Tarn's exten
 - English and Spanish, light and dark appearance, reduced motion support.
 - Reproducible release builds with SHA-256 sums and build provenance attestations.
 
-[Unreleased]: https://github.com/Alberviz/tarn-vaultwarden/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Alberviz/tarn-vaultwarden/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Alberviz/tarn-vaultwarden/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Alberviz/tarn-vaultwarden/releases/tag/v0.1.0

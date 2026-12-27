@@ -1,6 +1,6 @@
 {
   "name": "tarn-vaultwarden",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Vaultwarden and Bitwarden password manager extension for the Tarn browser.",
